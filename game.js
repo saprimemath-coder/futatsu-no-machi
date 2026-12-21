@@ -783,14 +783,77 @@ function seasonInfo(){
  (g.special?'<small>今回の特別な建物　✦</small>'+g.special.map(id=>btn(art(id)+types[id][0],()=>choose(id))).join(''):'')+
  (g.housing?'<p>'+housingRule()+'</p>':'')+'<p>「設定」で名前を登録できます。対戦結果はこのブラウザに保存します。</p>'+btn('設定',settings)+btn('戦績とアルバム',album)+btn('遊び方',help))
 }
-function awards(){
- const ranks=[['農業大国',q=>stats(q).wheat],['商売の天才',q=>stats(q).gold],['大建築家',q=>q.city.filter(Boolean).length-1],['幸運の女神',q=>stats(q).luck],['大散財',q=>stats(q).spent]]
- const result=[[],[]]
- for(const [title,get] of ranks){
- const [a,b]=g.p.map(get)
- if(a!==b)result[a>b?0:1].push(title)
- }
- return result
+const badges=[
+ ['農業大国','麦の累計獲得数が多い',q=>stats(q).wheat,'麦','個'],
+ ['商売の天才','金の累計獲得額が多い',q=>stats(q).gold,'獲得した金','枚'],
+ ['大建築家','建てた建物が多い',builtCount,'建設','軒'],
+ ['幸運の女神','出目で建物が働いた回数が多い',q=>stats(q).luck,'建物の発動','回'],
+ ['大散財','使った金が多い',q=>stats(q).spent,'使った金','枚'],
+ ['王様のお気に入り','王様のお願いを多く獲得',q=>q.claims?.length||0,'お願い','枚'],
+ ['海の商人','川の交易の得点が多い',q=>q.tradeVP||0,'交易','点'],
+ ['お祭り女王','お祭りの開催回数が多い',q=>q.fests||0,'お祭り','回'],
+ ['匠の技','強化済みの建物が多い',q=>q.city.filter(b=>b?.up).length,'強化','軒'],
+ ['一攫千金','同じ出目の建物が8軒以上'],
+ ['堅実派','出目1〜6の建物をすべて揃える'],
+ ['大逆転劇','周の終了時に20点以上離されてから勝利'],
+ ['奇跡の勝利','1点差で勝利'],
+ ['羊飼い','羊牧場を3軒以上建設'],
+ ['裕福なのに敗北','金を100枚以上残して敗北']]
+function achievements(){
+ return g.p.map((q,t)=>{
+ const out=[],give=(i,why)=>out.push([badges[i][0],why])
+ badges.forEach(([, ,get,label,unit],i)=>{
+ if(!get)return
+ const a=get(q),b=get(g.p[1-t])
+ if(a>b)give(i,label+' '+a+unit+'（相手 '+b+unit+'）')
+ })
+ const nums=[1,2,3,4,5,6].map(n=>q.city.filter(b=>b?.n===n).length)
+ const most=Math.max(...nums),margin=score(q)-score(g.p[1-t]),sheep=countId(q,20)
+ if(most>=8)give(9,'出目'+(nums.indexOf(most)+1)+'が'+most+'軒')
+ if(nums.every(Boolean))give(10,'出目1〜6をすべて揃えた')
+ const gap=Math.max(0,...(g.frames||[]).map(f=>f.points[1-t]-f.points[t]))
+ if(margin>0&&gap>=20)give(11,'最大'+gap+'点差から逆転')
+ if(margin===1)give(12,'わずか1点差で勝利')
+ if(sheep>=3)give(13,'羊牧場を'+sheep+'軒建設')
+ if(margin<0&&q.r[3]>=100)give(14,'金'+q.r[3]+'枚を残して敗北')
+ return out
+ })
+}
+function awards(){return achievements().map(arr=>arr.map(x=>x[0]))}
+function prizeCards(){
+ return '<div class="medals">'+achievements().map((arr,t)=>'<article><b>'+playerName(t)+'</b>'+ (arr.map(([title,why])=>'<div><strong>'+title+'</strong>　'+why+'</div>').join('')||'<div>今回は称号なし</div>')+'</article>').join('')+'</div>'
+}
+function collection(selected){
+ const items=load('album',[]),names=[...new Set(items.flatMap(m=>m.names))]
+ const name=selected??names[0],counts=new Map()
+ for(const m of items)m.names.forEach((n,i)=>{if(n===name)for(const title of m.titles?.[i]||[])counts.set(title,(counts.get(title)||0)+1)})
+ dialog('称号図鑑　'+counts.size+' / '+badges.length,names.map(n=>btn(escapeText(n),()=>collection(n),name===n?'gold':'')).join('')+
+ '<p>対戦相手と比べる称号は、同数ならどちらも獲得しません。</p><div class="bookScroll medals">'+badges.map(([title,rule])=>'<article class="'+(counts.has(title)?'earned':'locked')+'"><b>'+title+'</b>　'+(counts.has(title)?counts.get(title)+'回獲得':'未獲得')+'<div>'+rule+'</div></article>').join('')+'</div>'+btn('戦績へ',album)+(onBoard&&g.end?btn('決算へ',scores):''))
+}
+function importScores(raw){
+ if(!raw)return
+ let records
+ try{
+ const [date,a,b,...games]=decodeURIComponent(raw).trim().split(';')
+ if(!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(date)||!a||!b||a.length>16||b.length>16||!games.length||games.length>20)throw Error()
+ records=games.map(line=>{
+ if(!/^\d{1,4},\d{1,4},\d{1,6}(,[0-4]*,[0-4]*)?$/.test(line))throw Error()
+ const [x,y,sec,l='',r='']=line.split(',')
+ return {uid:'legacy-'+[date,a,b,x,y,sec].join('-'),date,names:[a,b],points:[+x,+y],duration:sec*1000,titles:[l,r].map(s=>[...new Set(s)].map(i=>badges[i][0])),legacy:true}
+ })
+ }catch{return dialog('取り込みコードを確認してください',btn('戦績に戻る',album))}
+ const items=load('album',[])
+ const keyOf=m=>JSON.stringify([m.date,m.names,m.points,Math.floor(m.duration/1000)])
+ const seen=new Set(items.map(keyOf))
+ const add=records.filter(m=>{const k=keyOf(m);if(seen.has(k))return false;seen.add(k);return true})
+ dialog('旧版の戦績を取り込む',add.map(m=>'<p>'+m.date+'　'+escapeText(m.names[0])+' '+m.points.join(' 対 ')+' '+escapeText(m.names[1])+'　'+duration(m.duration)+'</p>').join('')+
+ (add.length?'<small>今の戦績を残して追加します。街の配置や再生データは含みません。</small>'+btn(add.length+'試合を追加',()=>{
+ if(!save('album',items.concat(add)))return dialog('保存容量が足りません','戦績は変更していません。')
+ album()
+ },'gold'):'<p>すでに取り込み済みです。</p>'+btn('戦績を見る',album)))
+}
+function legacyResult(m){
+ dialog(m.date+'　旧版の記録',m.names.map((name,i)=>'<p>'+escapeText(name)+'　'+m.points[i]+'点<br>'+m.titles[i].join('・')+'</p>').join('')+'<small>記念画像から復元したため、街の配置と再生データはありません。</small>'+btn('戦績へ',album))
 }
 const cargo=[
  [['苗木',[2,0,1],3],['水路の石',[1,3],5]],
@@ -940,16 +1003,16 @@ function album(){
  d.best=Math.max(d.best,d.streak);d.starts[i]++;if(delta>0)d.wins[i]++;data.set(name,d)
  })
  const rate=(a,b)=>b?Math.round(a*100/b)+'%':'—'
- dialog('戦績と街のアルバム', '<small>このブラウザで決算まで遊んだ対戦を保存します。</small>'+
+ dialog('戦績と街のアルバム', btn('称号図鑑',()=>collection())+btn('旧版の戦績を取り込む',()=>importScores(prompt('取り込みコードを貼り付けてください')))+
  (items.length?[...data].map(([n,d])=>'<p>'+escapeText(n)+'　'+d.w+'勝 '+d.l+'敗 '+d.d+'分　勝率 '+rate(d.w,d.w+d.l+d.d)+'　最高 '+d.hi+'点<small>現在 '+d.streak+'連勝 ／ 最長 '+d.best+'連勝　先手 '+rate(d.wins[0],d.starts[0])+'（'+d.starts[0]+'戦）　後手 '+rate(d.wins[1],d.starts[1])+'（'+d.starts[1]+'戦）</small></p>').join('')+
- items.map(m=>btn(m.date+'　'+labelMode(m)+'　'+(m.duration==null?'':(m.timedLate?'途中から ':'')+duration(m.duration)+'　')+escapeText(m.names[0])+' '+m.points[0]+' 対 '+m.points[1]+' '+escapeText(m.names[1]),()=>memory(m),'entry')).join(''):'<p>初めての対戦が終わると、ここに両方の街が並びます。</p>')+(onBoard&&g.end?btn('決算に戻る',scores):''))
+ items.map(m=>btn(m.date+'　'+labelMode(m)+'　'+(m.duration==null?'':(m.timedLate?'途中から ':'')+duration(m.duration)+'　')+escapeText(m.names[0])+' '+m.points[0]+' 対 '+m.points[1]+' '+escapeText(m.names[1]),()=>m.legacy?legacyResult(m):memory(m),'entry')).join(''):'<p>初めての対戦が終わると、ここに両方の街が並びます。</p>')+(onBoard&&g.end?btn('決算に戻る',scores):''))
 }
 function scores(){
  const [a,b]=g.p.map(score),final=g.end,rowCount=parts(g.p[0]).length
  const rows=['建物（強化＋1）','家の周り','働き手','金3ごとに1点',g.trade?'お祭り・出目・交易':'お祭りと出目','食事不足','目標',...(g.royal?['王様のお願い']:[]),...(g.individual?['個性の追加点']:[])].map((s,i)=>'<tr><td>'+s+'</td>'+g.p.map(q=>'<td>'+parts(q)[i]+'</td>').join('')+'</tr>').join('')
  const winner=a===b?'引き分け！':playerName(a>b?0:1)+'の勝ち！'
  dialog(final?(limit()===16?'二年間の決算':'一年の決算'):'今の得点','<small>'+(g.timedLate?'途中から ':'')+duration(elapsed())+'　目標　'+goalProgress()+'　多い方に4点（同数なら両方0点）</small><table><thead><tr><th>内訳</th><th>'+playerName(0)+'</th><th>'+playerName(1)+'</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><th>合計</th><th>'+a+'</th><th>'+b+'</th></tr></tfoot></table>'+
- (final?'<div class="prizes">'+awards().map((arr,t)=>'<small>'+playerName(t)+'　'+(arr.join('・')||'—')+'</small>').join('')+(g.saveError?'<p>保存容量が足りず、アルバムに保存できませんでした。</p>':'')+'</div>'+btn('結果を見る',()=>reveal(rowCount),'skip')+(g.frames?.length?btn('振り返り',()=>review(matchEntry()),'gold')+btn('記念画像',()=>postcard(matchEntry())):'')+undoButton()+btn('もう一度遊ぶ',reset,'gold')+btn('街を見る',()=>board.querySelector('.overlay').remove())+btn('戦績',album):''),!final)
+ (final?'<div class="prizes">'+prizeCards()+btn('称号図鑑',()=>collection())+(g.saveError?'<p>保存容量が足りず、アルバムに保存できませんでした。</p>':'')+'</div>'+btn('結果を見る',()=>reveal(rowCount),'skip')+(g.frames?.length?btn('振り返り',()=>review(matchEntry()),'gold')+btn('記念画像',()=>postcard(matchEntry())):'')+undoButton()+btn('もう一度遊ぶ',reset,'gold')+btn('街を見る',()=>board.querySelector('.overlay').remove())+btn('戦績',album):''),!final)
  if(!final)return
  const table=board.querySelector('table'),panel=table.closest('.panel')
  let finished=false
@@ -1045,7 +1108,7 @@ function titleScreen(){
  board.innerHTML='<div class="landscape"></div><div class="cover"><small>２人用　・　８周・１６周</small><h1>ふたつの街</h1><div class="mainmenu">'+
  (playing?btn('つづきから<small>第'+g.round+'周　'+playerName(g.turn)+'の番　'+duration(elapsed())+'</small>',resume,'gold'):'')+
  btn('はじめから',newGame,playing?'':'gold')+
- (g.end?btn('前回の決算',resume):'')+'</div><div class="submenus">'+btn('遊び方',help)+btn('用語・ルール',()=>rules())+btn('戦績・街のアルバム',album)+btn('設定',settings)+'</div></div>'
+ (g.end?btn('前回の決算',resume):'')+'</div><div class="submenus">'+btn('遊び方',help)+btn('用語・ルール',()=>rules())+btn('称号図鑑',()=>collection())+btn('戦績・街のアルバム',album)+btn('設定',settings)+'</div></div>'
 }
 function resume(){
  g.started=true;render()
@@ -1178,3 +1241,12 @@ function rules(i=0,filter=0){
 titleScreen()
 if(location.hash==='#guide')help()
 window.addEventListener('hashchange',()=>{if(location.hash==='#guide'&&!g.pending&&!g.choosing&&!g.requestChoice)help()})
+
+function restoreLink(){
+ if(!location.hash.startsWith('#records='))return
+ const code=location.hash.slice(9)
+ history.replaceState(null,'',location.pathname+location.search)
+ if(!onBoard)importScores(code)
+}
+restoreLink()
+window.addEventListener('hashchange',restoreLink)
