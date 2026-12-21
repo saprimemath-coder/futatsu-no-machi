@@ -325,4 +325,18 @@ section{position:relative}
 .panel:has(.setup) p,.panel:has(.setup) h3{margin:.4em 0;font-size:1.55cqw}
 .panel:has(.setup) .options{font-size:1.5cqw}
 .panel:has(.setup)>div:last-child{display:inline}
+.royalWin{position:absolute;z-index:30;top:30%;left:33%;width:34%;border:.32cqw double #b18039;border-radius:1.1cqw;background:#fff7df;box-shadow:0 .8cqw 2.5cqw #23140270;text-align:center;color:#492b16;pointer-events:none;overflow:hidden;font-size:2cqw;animation:royalShow 3.6s both}
+.royalWin strong,.royalWin small{display:block;padding:.7cqw}
+.royalWin strong{color:#fff6da;background:#185855;font-size:1.7cqw}
+.royalWin.team1 strong{background:#923c4b}
+.royalWin div{padding:1.1cqw 0}
+.royalWin b{color:#905310;display:inline-block;animation:royalPop .55s .2s both}
+.royalWin small{background:#f3dfaa;font-size:1.4cqw;animation:royalPop .45s .6s both}
+@keyframes royalShow{0%{opacity:0;transform:translateY(2cqw) scale(.9)}10%,88%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-2cqw)}}
+@keyframes royalPop{0%{opacity:0;transform:translateY(.8em)}70%{transform:translateY(-.12em)}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.royalWin,.royalWin b,.royalWin small{animation:none}}
+.royalSteps{margin:1.25cqw 0;color:#185855;font-size:1.55cqw}
+.royalSteps b{display:inline-block;padding:.7cqw 1cqw;background:#f5e4bd;border-radius:.5cqw}
+.panel .book:has(.royalSteps) .bookScroll{max-height:39cqh}
+.panel .book:has(.royalSteps) th{position:sticky;top:0;background:#185855;color:white}
 </style><main><section></section></main><script src="game.js"></script></html>
