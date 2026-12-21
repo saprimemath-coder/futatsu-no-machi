@@ -256,13 +256,20 @@ function awardExtras(q,t,j,k){
  q.traitPoints=(q.traitPoints||0)+(once?2:1)
  note+='　'+traits[n][0]+'＋'+(once?2:1)+'点'
  }
- const id=g.deck?.slice(0,3).filter(i=>requests[i][5](q,t)>=required(i)).sort((a,b)=>reward(b)-reward(a))[0]
- if(id!=null){
- g.deck.splice(g.deck.indexOf(id),1)
- q.claims.push(id);q.royalPoints+=reward(id)
- note+='　'+requests[id][0]+'＋'+reward(id)+'点'
- }
  return note
+}
+function chooseRequest(){
+ const pending=g.requestChoice
+ const cards=pending.ids.map(id=>{
+ const other=g.p[1-g.turn],need=required(id),progress=requests[id][5](other,1-g.turn)
+ const condition=id===1?'金'+need+'を所持':requests[id][1]
+ return btn('<strong>'+requests[id][0]+'</strong><small>'+condition+'</small><b>＋'+reward(id)+'点</b><small>相手　'+(progress>=need?'条件クリア':progress+' / '+need)+'</small><span>この1枚を獲得</span>',()=>{
+ if(g.requestChoice!==pending)return
+ delete g.requestChoice
+ completeJob(pending,id)
+ },'requestCard')
+ }).join('')
+ dialog(playerName(g.turn)+'　お願いを1枚選ぶ','<p>同時に'+pending.ids.length+'つの条件をクリア！</p><div class="requestChoices">'+cards+'</div><p>選ばなかったカードは場に残り、次の仕事から相手も獲得できます。</p>',false)
 }
 function draft(begin){
  const back=board.querySelector('.overlay')
@@ -297,7 +304,7 @@ function expansionGuide(){
  const rows=tab?traits.map(([name,e])=>[name+'の街',e]):requests.map(([name,e,a,b],i)=>[name,i===1?'金を所持（1年は9、2年は15）':e,a+'点',b+'点'])
  const head=tab?['個性','効果']:['お願い','条件','1年戦','2年戦']
  const steps=tab?['各自に3種類','1つずつ選ぶ','対戦中ずっと有効']:['全15枚から3枚公開','仕事の直後に1枚獲得','山札から1枚補充']
- const desc=tab?'2人に別々の候補を配ります。「初めて」のボーナスは2年戦でも対戦中に1回だけ。画面下から両方の街の能力を確認できます。':'先着順で自動獲得。複数達成なら高得点、同点なら左を優先します。補充したカードは次の仕事から判定。山札が空になると残りのカードだけで続けます。'
+ const desc=tab?'2人に別々の候補を配ります。「初めて」のボーナスは2年戦でも対戦中に1回だけ。画面下から両方の街の能力を確認できます。':'仕事の直後に判定。1枚なら自動獲得、複数なら自分で1枚選びます。残りは場に残ります。補充したカードは次の仕事から判定。山札が空になると残りのカードだけで続けます。'
  dialog('拡張版の遊び方','<div class="riverLesson book"><nav>'+nav+'</nav><div class="royalSteps">'+steps.map((s,j)=>'<b class="rgPart" style="--step:'+j+'">'+s+'</b>').join(' → ')+'</div><p>'+desc+'</p><div class="bookScroll"><table><thead><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'+btn('戻る',close),false)
  board.querySelector('.overlay').setupParent=back?.querySelector('.setup')
  }
@@ -315,7 +322,7 @@ function expansionPanel(){
  const sides=g.p.map((q,t)=>'<article><b>'+playerName(t)+(g.individual?'　'+traits[q.trait][0]+'の街':'')+'</b>'+
  (g.individual?'<p>'+traits[q.trait][1]+'</p>'+(q.trait===2?'次の1点まであと'+(4-builtCount(q)%4)+'軒':q.perk?'獲得済み':q.trait===3?'累計 '+(q.traitPoints||0)+'点':''):'')+
  (g.royal?'<small>お願い　'+q.claims.length+'枚　'+q.royalPoints+'点</small>'+q.claims.map(i=>requests[i][0]).join('・'):'')+'</article>').join('')
- dialog(g.royal?'王様のお願い':'街の個性','<div class="royal">'+(g.royal?'<div class="cards">'+(cards||'<b>すべて達成しました</b>')+'</div><p>全15枚　公開中 '+list.length+'枚 ／ 山札 '+(g.deck.length-list.length)+'枚 ／ 達成済み '+(15-g.deck.length)+'枚<br>仕事の直後に自分の街を判定し、先着で1枚獲得。複数なら高得点、同点なら左を優先します。補充後は次の仕事から判定します。</p><p>最初の家は軒数・種類に含みません。出目の判定には含みます。市場の売買と川の交易は別です。</p>':'')+'<div class="sides">'+sides+'</div></div>'+btn('季節と特別な建物',seasonInfo)+btn('拡張版の遊び方',expansionGuide))
+ dialog(g.royal?'王様のお願い':'街の個性','<div class="royal">'+(g.royal?'<div class="cards">'+(cards||'<b>すべて達成しました</b>')+'</div><p>全15枚　公開中 '+list.length+'枚 ／ 山札 '+(g.deck.length-list.length)+'枚 ／ 達成済み '+(15-g.deck.length)+'枚<br>仕事の直後に自分の街を判定し、先着で1枚獲得。1枚なら自動獲得、複数なら自分で1枚選びます。補充後は次の仕事から判定します。</p><p>最初の家は軒数・種類に含みません。出目の判定には含みます。市場の売買と川の交易は別です。</p>':'')+'<div class="sides">'+sides+'</div></div>'+btn('季節と特別な建物',seasonInfo)+btn('拡張版の遊び方',expansionGuide))
 }
 function roll(){
  if(g.dice.length||g.end)return
@@ -372,7 +379,7 @@ const seasonalOrder=round=>[0,1,1,0][(round-1)%4]
 const orderRule='春・秋は緑→赤、夏・冬は赤→緑の順で先手。季節の変わり目は同じ街が続けて先手です。'
 function finishJob(j,label,c=[],effect=()=>{}){
  if(!g.dice.length||!p.left||!can(c)||j>=0&&g.used[j].length>=jobs[j][2]||g.end)return
- if(g.pending)return
+ if(g.pending||g.requestChoice)return
  const {undo:previous,...snapshot}=g
  g.undo=JSON.stringify(snapshot)
  const totals=g.p.map(values)
@@ -388,15 +395,22 @@ function finishJob(j,label,c=[],effect=()=>{}){
  if(tip){other.r[3]+=tip;stats(other).gold+=tip;label+=' ／ 宿屋＋金'+tip}
  }
  if(j>=0)g.used[j].push(g.turn);p.left--
- const claimsBefore=p.claims?.length
- function showAchievement(){
- const q=g.p[t]
- if(g.royal&&q.claims.length>claimsBefore)celebrateRequest(t,q.claims[claimsBefore])
+ if(g.individual)label+=awardExtras(p,t,j,built)
+ const ids=g.royal?g.deck.slice(0,3).filter(i=>requests[i][5](p,t)>=required(i)):[]
+ const job={t,j,label,totals,built,before}
+ if(ids.length>1){
+ g.requestChoice={...job,ids}
+ return render()
  }
- if(g.royal||g.individual){
- const bonus=awardExtras(p,t,j,built)
- if(bonus)label+=bonus
+ completeJob(job,ids[0])
+}
+function completeJob({t,j,label,totals,built,before},id){
+ if(id!=null){
+ g.deck.splice(g.deck.indexOf(id),1)
+ p.claims.push(id);p.royalPoints+=reward(id)
+ label+='　'+requests[id][0]+'＋'+reward(id)+'点'
  }
+ function showAchievement(){if(id!=null)celebrateRequest(t,id)}
  g.log=colors[g.turn]+'：'+label
  const text=plain(label)
  remember({kind:'job',t,job:j,label:text,diff:g.p.map((q,l)=>values(q).map((v,i)=>v-totals[l][i]))})
@@ -423,7 +437,7 @@ function finishJob(j,label,c=[],effect=()=>{}){
 function btn(s,f,cls='',ok=true,attr=''){return '<button class="'+cls+'" data-f="'+(fn.push(f)-1)+'" '+(ok?'':'disabled')+' '+attr+'>'+s+'</button>'}
 board.onclick=e=>{
  const b=e.target.closest('button')
- if(!b||b.disabled||g.pending&&onBoard&&!b.closest('.overlay'))return
+ if(!b||b.disabled||(g.pending||g.requestChoice)&&onBoard&&!b.closest('.overlay'))return
  try{
  if(audioOn){startMusic();
  sound??=new AudioContext();sound.resume()
@@ -499,7 +513,8 @@ function render(animate=false){
  return btn('<span class="tag">'+name+' '+slots+'<small>'+(full?(j===4?'満員・一覧':'満員'):desc)+'</small></span>',()=>work(j),'job '+(full?'full':''),true,'aria-label="'+name+'"')
  }).join('')
  board.innerHTML=bank(0,g.turn===0,animate)+'<div class="middle">'+riverArt()+middle+'</div>'+bank(1,g.turn===1,animate)+seasonBar()
- if(g.choosing)oracle(g.oracleTurn||0)
+ if(g.requestChoice)chooseRequest()
+ else if(g.choosing)oracle(g.oracleTurn||0)
  else if(g.end)scores()
  else if(g.pending&&!animate)showHarvest(g.book[0],true)
  else if(g.log&&!g.pending){
@@ -1162,4 +1177,4 @@ function rules(i=0,filter=0){
 
 titleScreen()
 if(location.hash==='#guide')help()
-window.addEventListener('hashchange',()=>{if(location.hash==='#guide'&&!g.pending&&!g.choosing)help()})
+window.addEventListener('hashchange',()=>{if(location.hash==='#guide'&&!g.pending&&!g.choosing&&!g.requestChoice)help()})
