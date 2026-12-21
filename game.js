@@ -993,6 +993,78 @@ function archiveGame(){
  const entry=matchEntry()
  if(!save('album',[entry,...items]))g.saveError=true
 }
+function exportAlbum(csv){
+ const games=load('album',[])
+ const cell=x=>{
+ const s=String(x)
+ return '"'+(/^\s*[=+@\-]/.test(s)&&typeof x==='string'?"'":'')+s.replaceAll('"','""')+'"'
+ }
+ const rows=[['日付','モード','時間（秒）','先手','先手得点','先手称号','後手','後手得点','後手称号','勝者','記録元']]
+ if(csv)for(const m of games){
+ const [a,b]=m.points
+ rows.push([m.date,labelMode(m),m.duration==null?'':Math.floor(m.duration/1000),...m.names.flatMap((n,i)=>[n,m.points[i],m.titles[i].join('・')]),a===b?'引き分け':m.names[a>b?0:1],m.legacy?'旧版から復元':'対戦'])
+ }
+ const data=csv?'\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n'):JSON.stringify({format:'two-towns',version:1,games})
+ const a=document.createElement('a')
+ a.download='ふたつの街-'+new Date().toLocaleDateString('sv-SE')+(csv?'-戦績.csv':'-バックアップ.json')
+ a.href=URL.createObjectURL(new Blob([data],{type:csv?'text/csv;charset=utf-8':'application/json'}))
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+function parseAlbum(text){
+ const data=JSON.parse(text)
+ const check=x=>{if(!x)throw Error('invalid')}
+ const arr=(a,n,f)=>Array.isArray(a)&&a.length===n&&a.every(f)
+ const num=x=>Number.isSafeInteger(x)
+ const name=x=>typeof x==='string'&&x.length<=80
+ const tile=b=>b===null||b&&num(b.id)&&types[b.id]&&num(b.n)&&b.n>=0&&b.n<=6&&(b.runs==null||num(b.runs))&&(b.total==null||arr(b.total,5,num))
+ check(data?.format==='two-towns'&&data.version===1&&Array.isArray(data.games))
+ for(const m of data.games){
+ check(m&&name(m.date)&&/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(m.date)&&arr(m.names,2,name)&&arr(m.points,2,num))
+ check(arr(m.titles,2,a=>Array.isArray(a)&&a.every(s=>badges.some(b=>b[0]===s))))
+ check(m.duration==null||Number.isFinite(m.duration)&&m.duration>=0)
+ if(m.legacy){check(typeof m.uid==='string'&&m.uid.startsWith('legacy-'));continue}
+ check(num(m.uid)&&(!m.townNames||arr(m.townNames,2,name)))
+ check(arr(m.towns,2,c=>[15,20].includes(c.length)&&arr(c,c.length,tile)))
+ if(m.frames!=null){
+ check(Array.isArray(m.frames)&&m.frames.length<=16)
+ for(const f of m.frames){
+ check(num(f.round)&&arr(f.points,2,num)&&arr(f.dice,3,n=>num(n)&&n>=1&&n<=6))
+ check(arr(f.tiles,2,c=>[15,20].includes(c.length)&&arr(c,c.length,x=>num(x)&&x>=0&&x<=types.length*16&&tile(unpack(x)))))
+ }
+ const last=m.frames.at(-1)
+ if(last)check(last.tiles.every((c,t)=>c.length===m.towns[t].length&&c.every((x,k)=>!x||m.towns[t][k])))
+ }
+ }
+ return data.games
+}
+function restoreAlbum(incoming){
+ const current=load('album',[]),seen=new Set(current.map(m=>m.uid))
+ const add=incoming.filter(m=>{if(seen.has(m.uid))return false;seen.add(m.uid);return true})
+ const merged=current.concat(add).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)||(+b.uid||0)-(+a.uid||0))
+ dialog('バックアップの確認','<p>保存済み '+current.length+'試合　追加 '+add.length+'試合　重複 '+(incoming.length-add.length)+'試合</p>'+
+ (add.length?'<p>合計 '+merged.length+'試合になります。進行中の対戦は変わりません。</p>'+btn(add.length+'試合を取り込む',()=>{
+ if(!save('album',merged))return backup('保存容量が足りません。戦績は変更していません。')
+ backup(add.length+'試合を追加しました。称号図鑑にも反映しました。')
+ },'gold'):'<p>追加できる新しい戦績はありません。</p>')+btn('戻る',()=>backup()),false)
+}
+function backup(message=''){
+ const count=load('album',[]).length
+ dialog('戦績のバックアップ','<div class="storage">'+(message?'<p role="status">'+message+'</p>':'')+
+ '<article><b>引き継ぎ用　全'+count+'試合</b><p>戦績・称号・街・リプレイをまとめて保存します。iPadでは「ファイル」に保存し、新しいページで読み込んでください。</p>'+
+ btn('バックアップを保存',()=>exportAlbum(false),'gold',count>0)+btn('バックアップを読み込む',()=>board.querySelector("#restoreFile").click())+'<input hidden type="file" id="restoreFile" accept=".json,application/json"></article>'+
+ '<article><b>表計算用</b><p>対戦ごとの得点・勝敗・称号を一覧にします。CSVからの復元はできません。</p>'+btn('CSVを保存',()=>exportAlbum(true),'',count>0)+'</article>'+
+ '<small>決算済みの記録が対象です。進行中の対戦や設定、旧版から復元できなかった情報は含みません。ファイルにはプレイヤー名が入ります。</small></div>'+btn('戦績へ',album))
+ const input=board.querySelector('#restoreFile')
+ input.onchange=async()=>{
+ const file=input.files[0]
+ if(!file)return
+ try{
+ if(file.size>20*1024*1024)throw Error()
+ const games=parseAlbum(await file.text())
+ if(input.isConnected)restoreAlbum(games)
+ }catch{if(input.isConnected)backup('読み込めませんでした。このゲームで保存したJSONを選んでください。戦績は変更していません。')}
+ }
+}
 function album(){
  const items=load('album',[])
  const data=new Map()
@@ -1003,7 +1075,7 @@ function album(){
  d.best=Math.max(d.best,d.streak);d.starts[i]++;if(delta>0)d.wins[i]++;data.set(name,d)
  })
  const rate=(a,b)=>b?Math.round(a*100/b)+'%':'—'
- dialog('戦績と街のアルバム', btn('称号図鑑',()=>collection())+btn('旧版の戦績を取り込む',()=>importScores(prompt('取り込みコードを貼り付けてください')))+
+ dialog('戦績と街のアルバム', btn('称号図鑑',()=>collection())+btn('バックアップ・CSV',()=>backup(),'gold')+btn('旧版の戦績を取り込む',()=>importScores(prompt('取り込みコードを貼り付けてください')))+
  (items.length?[...data].map(([n,d])=>'<p>'+escapeText(n)+'　'+d.w+'勝 '+d.l+'敗 '+d.d+'分　勝率 '+rate(d.w,d.w+d.l+d.d)+'　最高 '+d.hi+'点<small>現在 '+d.streak+'連勝 ／ 最長 '+d.best+'連勝　先手 '+rate(d.wins[0],d.starts[0])+'（'+d.starts[0]+'戦）　後手 '+rate(d.wins[1],d.starts[1])+'（'+d.starts[1]+'戦）</small></p>').join('')+
  items.map(m=>btn(m.date+'　'+labelMode(m)+'　'+(m.duration==null?'':(m.timedLate?'途中から ':'')+duration(m.duration)+'　')+escapeText(m.names[0])+' '+m.points[0]+' 対 '+m.points[1]+' '+escapeText(m.names[1]),()=>m.legacy?legacyResult(m):memory(m),'entry')).join(''):'<p>初めての対戦が終わると、ここに両方の街が並びます。</p>')+(onBoard&&g.end?btn('決算に戻る',scores):''))
 }
