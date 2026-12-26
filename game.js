@@ -522,6 +522,48 @@ function gate(){
  }).join('')+'</div></div>'+(!room&&p.people<4?btn('住宅を見る',()=>choose(housingId)):'')+btn('仕事場に戻る',workList))
 }
 const circleText='1〜6を各1軒で5点、各2軒でさらに10点、各3軒でさらに17点。合計最大32点。'
+function wonderSeal(i){
+ const glyph=[
+ 'M8 47H56L41 55H23Z M13 45V25L19 15L25 25V45 M39 45V25L45 15L51 25V45 M25 26V19L32 6L39 19V26 M29 45V36Q32 30 35 36V45',
+ 'M12 42L7 17L22 28L32 9L42 28L57 17L52 42Z M13 49H51 M32 27L36 33L32 39L28 33Z',
+ 'M32 21Q21 13 7 15V46Q20 44 32 52Q44 44 57 46V15Q43 13 32 21V52 M13 24L24 26 M13 32L24 34 M44 21L46 28L52 30L46 32L44 39L42 32L36 30L42 28Z',
+ 'M32 5L39 25L59 32L39 39L32 59L25 39L5 32L25 25Z M13 13L20 20 M44 44L51 51 M13 51L20 44 M44 20L51 13',
+ 'M23 9H41 M26 10V26L11 47Q7 54 18 54H46Q57 54 53 47L38 26V10 M18 37Q25 32 32 37T46 37 M32 40L35 45L32 50L29 45Z'
+ ]
+ return '<svg aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="#ffdf91"><circle cx="40" cy="40" r="39" fill="'+['#354b85','#805336','#5d367a','#176164','#81415d'][i]+'"/><circle cx="40" cy="40" r="34" stroke-dasharray="1 4" stroke-width="3"/><path transform="translate(8 8)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" d="'+glyph[i]+'"/></svg>'
+}
+function wonderList(q,back){
+ const progress=q?[
+ [q.city.filter(b=>b?.up).length,5,'軒'],
+ [q.pets.filter(f=>f.id>=0&&petLevel(f)===3).length,2,'匹'],
+ [q.seen.length,10,'種類'],
+ [levels(q).filter(n=>n>=2).length,6,'種類'],
+ [q.r[3],30,'金']]:[]
+ const rows=wonders.map(([name,pts,goal,test],i)=>{
+ const won=q?.great===i
+ let note=''
+ if(q){
+ const [n,total,unit]=progress[i]
+ const missing=i===3?levels(q).flatMap((v,k)=>v<2?[k+1]:[]):[]
+ const hint=won?'✦ 発動済み':q.great>=0?'ほかの大魔法が発動済み':test(q)?'条件達成・仕事後に判定':missing.length?'不足の目　'+missing.join('・'):i===1?'仲間のみ・現在全'+q.people+'匹':'あと'+(total-n)+unit
+ note='<div class="wGoal">'+hint+(q.great<0?'<div><i style="width:'+Math.min(100,100*n/total)+'%"></i></div>'+n+' / '+total+unit:'')+'</div>'
+ }
+ return '<div class="wEntry '+(won?'wWon':'')+'">'+wonderSeal(i)+'<div><b>'+name+'</b><div>'+(i===1?'全4匹で、召喚した仲間2匹がLv.3':goal)+'</div></div><strong>＋'+pts+'点</strong>'+note+'</div>'
+ }).join('')
+ dialog((q?playerName(g.turn)+'　':'')+'大魔法一覧','<style>.wEntry{display:grid;grid-template-columns:5cqw 1fr 7cqw 17cqw;align-items:center;gap:1cqw;text-align:left;padding:.68cqw 1cqw;margin:.49cqw 0;background:#fffbef;border:1px solid #ceb38a;border-radius:1cqw;font-size:1.4cqw;color:#503451}.wEntry svg{width:5cqw}.wEntry b,.wEntry strong{font-size:1.87cqw}.wEntry strong{color:#9a5417}.wEntry.wWon{background:#ffebaf;border-color:#b78133}.wGoal{text-align:center;font-size:1.28cqw;color:#216255}.wGoal div{height:.5cqw;border-radius:1cqw;background:#e7dccf;margin:.25cqw}.wGoal i{display:block;height:100%;background:#318675;border-radius:1cqw}</style><div style="font-size:1.42cqw">各街で一度だけ。仕事の終了時に自動で発動し、同時に達成したら上のものを優先します。</div>'+rows+btn('戻る',back,'gold'),false)
+}
+function celebrateWonders(players){
+ const el=document.createElement('div')
+ el.setAttribute('role','status')
+ el.className='wonderBurst'
+ el.innerHTML='<style>.wonderBurst{position:absolute;inset:0;z-index:85;display:flex;align-items:center;justify-content:center;gap:2cqw;background:radial-gradient(ellipse,#38164c8c,#100922ae);animation:wAppear .32s ease-out}.wPrize{position:relative;width:39cqw;padding:2cqw 1cqw;border:.35cqw double #ffdf9c;border-radius:2cqw;background:radial-gradient(ellipse at 50% 30%,#684585,#29183f 72%);color:#fff0bd;text-align:center;box-shadow:0 0 5cqw #efb4ff77;animation:wRise .65s ease-out}.wPrize svg{display:block;width:12cqw;margin:1cqw auto;filter:drop-shadow(0 0 1cqw #ffd77f);animation:wSpin 1s ease-out}.wPrize b,.wPrize strong{display:block;font-size:3.3cqw;line-height:1.3}.wPrize strong{color:#ffdb78;animation:wRise .5s .55s both}.wPrize span{display:block;font-size:1.5cqw;margin:.5cqw}.wPrize i{position:absolute;left:49%;top:31%;font-style:normal;opacity:0;animation:wSpark 1.9s .25s ease-out both}.wPrize small{font-size:1.2cqw;color:#ebd7ff}@keyframes wAppear{from{opacity:0}}@keyframes wRise{from{opacity:0;transform:translateY(2cqw) scale(.83)}}@keyframes wSpin{from{transform:rotate(-75deg) scale(.2)}}@keyframes wSpark{0%{transform:rotate(var(--a)) translateY(-4cqw)}30%{opacity:1}100%{transform:rotate(var(--a)) translateY(-13cqw) scale(.4);opacity:0}}@media(prefers-reduced-motion:reduce){.wonderBurst,.wonderBurst *{animation:none!important}}</style>'+players.map(t=>{
+ const i=g.p[t].great,[name,pts,goal]=wonders[i]
+ return '<div class="wPrize"><span>'+playerName(t)+'　✦　大魔法発動</span>'+wonderSeal(i)+Array.from({length:16},(_,k)=>'<i aria-hidden="true" style="--a:'+k*22.5+'deg">✦</i>').join('')+'<b>'+name+'</b><strong>＋'+pts+'点</strong><span>'+goal+'</span><small>タップで閉じる</small></div>'
+ }).join('')
+ el.onclick=e=>{e.stopPropagation();el.remove()}
+ board.append(el)
+ setTimeout(()=>el.remove(),4300)
+}
 function realmGuide(q){
  const roster=q?q.pets.map(f=>'<article>'+portrait(f)+progressPet(f)+'<b>'+petName(f)+'　Lv.'+petLevel(f)+'</b><em>'+(f.used?'仕事済み':'待機')+'</em><div>'+(f.id<0?'どの仕事にも行けます':companions[f.id].slice(3).join('　'))+'　'+(f.x>=6?'成長完了':'次まであと'+((f.x>=3?6:3)-f.x)+'回')+'</div></article>').join(''):''
  const awards=wonders.map(([name,pts,goal],i)=>'<div>'+(q?.great===i?'★ ':'')+name+'　'+pts+'点　'+goal+'</div>').join('')
@@ -806,7 +848,7 @@ function spellBook(back,page=0,filter=0,step=0,plainView=false,hits=2){
 function magicMenu(tab=0,msg=''){
  updateShop()
  const w=p.wiz,live=g.dice.length&&!g.end&&!g.pending
- const nav=['手札','魔法カードショップ','サイコロ','魔法陣','遊び方','カード一覧',...(g.realm?['使い魔']:[])].map((s,i)=>btn(s,()=>i===5?spellBook(()=>magicMenu(tab),3):magicMenu(i),tab===i?'gold':'')).join('')
+ const nav=['手札','魔法カードショップ','サイコロ','魔法陣','遊び方','カード一覧',...(g.realm?['使い魔',...(!lessonRun?['大魔法']:[])]:[])].map((s,i)=>btn(s,()=>i===7?wonderList(p,()=>magicMenu(tab)):i===5?spellBook(()=>magicMenu(tab),3):magicMenu(i),tab===i?'gold':'')).join('')
  const cards=(ids,buy)=>'<div class="spellcards">'+ids.map((x,i)=>{
  const [name,c,desc]=spells[x],gift=buy&&w.gift&&c<=3,cost=Math.max(0,c-w.school-Number(g.realm&&season()===2))
  const ok=live&&(buy?!atEnd()&&(gift||!w.bought&&w.mana>=cost):w.slots>0&&(x!==24||w.last!=null))
@@ -921,18 +963,16 @@ function completeJob({t,j,label,totals,built,before},id){
  p.claims.push(id);p.royalPoints+=reward(id)
  label+='　'+requests[id][0]+'＋'+reward(id)+'点'
  }
- const unlocked=[]
+ const unlocked=[],casters=[]
  if(g.realm)g.p.forEach((q,i)=>{
  if(q.great>=0)return
  q.great=wonders.findIndex(a=>a[3](q))
- if(q.great>=0){const [n,v]=wonders[q.great];unlocked.push(playerName(i)+'　'+n+' ＋'+v+'点')}
+ if(q.great>=0){const [n,v]=wonders[q.great];casters.push(i);unlocked.push(playerName(i)+'　'+n+' ＋'+v+'点')}
  })
  if(unlocked.length)label+='　'+unlocked.join(' ／ ')
  function showAchievement(){
  if(id!=null)celebrateRequest(t,id)
- if(unlocked.length){
- const el=document.createElement('div');el.className='wonderToast';el.textContent='✦ 大魔法 ✦　'+unlocked.join(' ／ ');board.append(el);setTimeout(()=>el.remove(),3500)
- }
+ if(casters.length)celebrateWonders(casters)
  }
  g.log=colors[g.turn]+'：'+label
  const text=plain(label)
@@ -1249,7 +1289,7 @@ function lessonPaint(){
 }
 
 function magicStart(){
- dialog('魔法の王国　2年戦','<div class="grimoire"><div class="storyCover">'+companions.map((_,id)=>familiarPicture(id)).join('')+'</div><p>2人から始めて全16周。通常の街づくりに、個人のサイコロと魔法の手札が加わります。</p><p>毎周、収穫後に手札が開きます。手番中は「魔法・手札」からカードの購入や面の変更もできます。</p><p>1〜6を揃えて魔法陣を育てましょう。住宅を建てると「召喚の門」で仲間を増やせます。使い魔の育成や大魔法も得点に！</p></div>'+btn('1周だけ練習する',()=>startLesson(),'gold')+btn('遊び方・カード一覧',()=>spellBook(magicStart))+btn('使い魔・大魔法',()=>spellBook(magicStart,4))+btn('戦略別のコツ',()=>spellBook(magicStart,5))+btn('戻る',reset)+btn('魔法の王国を始める',()=>{
+ dialog('魔法の王国　2年戦','<div class="grimoire"><div class="storyCover">'+companions.map((_,id)=>familiarPicture(id)).join('')+'</div><p>2人から始めて全16周。通常の街づくりに、個人のサイコロと魔法の手札が加わります。</p><p>毎周、収穫後に手札が開きます。手番中は「魔法・手札」からカードの購入や面の変更もできます。</p><p>1〜6を揃えて魔法陣を育てましょう。住宅を建てると「召喚の門」で仲間を増やせます。使い魔の育成や大魔法も得点に！</p></div>'+btn('1周だけ練習する',()=>startLesson(),'gold')+btn('遊び方・カード一覧',()=>spellBook(magicStart))+btn('使い魔',()=>spellBook(magicStart,4))+btn('大魔法一覧',()=>wonderList(null,magicStart))+btn('戦略別のコツ',()=>spellBook(magicStart,5))+btn('戻る',reset)+btn('魔法の王国を始める',()=>{
  pauseClock();g=fresh(2,2);g.frames=[];g.started=true;startRealm();render();magicMenu(4)
  },'arcane'))
 }
