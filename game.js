@@ -859,6 +859,8 @@ function completeJob({t,j,label,totals,built,before},id){
  g.p.forEach(q=>q.left=q.people);g.log=food
  }else if(g.p[1-g.turn].left)g.turn=1-g.turn
  render();if(lessonRun)return;showAchievement();moveWorker(t,j,built,before)
+ // The first job follows the harvest even when a spell grants an extra action.
+ if(g.magic&&g.turn!==t&&g.dice.length&&g.book[1]?.kind==='roll')magicMenu()
  if(atEnd()&&!g.dice.length)lastRound()
  if(g.seasonal&&!g.dice.length&&g.round%2===1)return newSeason()
  if(g.round===9&&!g.dice.length)dialog('2年目の春','<p>両方の街が15区画から20区画になりました。<br>建物・材料・働き手はそのまま、もう一度春から始まります。</p>'+btn('第9周へ',()=>board.querySelector('.overlay').remove(),'gold'),false)
