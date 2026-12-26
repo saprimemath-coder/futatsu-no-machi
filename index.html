@@ -481,4 +481,21 @@ button.arcane,.bank button.arcane,.panel button.arcane{background:linear-gradien
 }
 @keyframes yieldLight{50%{box-shadow:0 0 1.3cqw #ffe783;filter:brightness(1.45)}}
 @keyframes turnCard{from{transform:perspective(30cqw) rotateY(90deg)}}
-</style><main><section></section></main><script src="game.js?v=magicbook23"></script></html>
+.mouse{display:inline-block;vertical-align:middle;width:4cqw;height:4cqw;border-radius:50%;background:url(apprentices.jpg) left center/200% 100%;margin-right:.4em}
+.mouse.m2{background-position:right}
+.petXP{display:block;font-size:clamp(12px,1.25cqw,20px)}
+.petXP progress{accent-color:#ae7635;width:6em;height:.85em}
+.panel .grimoire nav button{padding:.42em .55em;font-size:1.55cqw}
+.loc8{color:#573563;font-weight:bold;font-size:1.45cqw;margin:.3em}
+.gain{display:inline-block;background:#ecdfbc;padding:.3em .6em;border-radius:.4em;margin:.2em}
+.gain b{display:inline-block;color:#156156}
+@media(prefers-reduced-motion:no-preference){.gain b{animation:earn8 .75s ease-out}}
+@keyframes earn8{from{transform:translateY(.5em);opacity:0}60%{transform:scale(1.16)}}
+.panel .compare{display:grid;grid-template-columns:1.6fr repeat(6,1fr);align-items:center;gap:.3em}
+.compare>span{padding:.5em .2em;background:#eedfc4;border-radius:.5em}
+.compare>.alter{background:#ffdf8f;outline:3px solid #733984}
+.lessonTip{position:absolute;left:5%;width:90%;display:flex;align-items:center;gap:1em;justify-content:space-between;z-index:9999;font-size:1.65cqw;padding:.55em .85em;background:#321f47;color:#fff9df;border:2px solid #edc274;border-radius:1em;box-shadow:0 3px 14px #160c2560}
+.lessonTip b{white-space:nowrap;color:#fbd582}
+.lessonTip button{color:#43250a;font-size:.95em;white-space:nowrap}
+body button.lessonFocus{outline:4px solid #ffd34d!important;outline-offset:1px;box-shadow:0 0 0 7px #843698,0 0 19px 8px #ffc244!important;position:relative;z-index:3}
+</style><main><section></section></main><script src="game.js?v=apprentice8"></script></html>
