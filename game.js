@@ -29,11 +29,11 @@ const housingId=types.push(['住宅',[2,1],1,'増員1人につき1軒必要。�
 types.push(['魔法の塔',[2,1],2,'魔力＋2'],['魔法の鍛冶場',[2,2],2,'次の特殊面の魔力−1'],['魔法図書館',[2,1,1],2,'次周の手札＋1枚'],['水晶の鉱山',[3,2],2,'魔力＋1・金＋2'],['魔法学院',[2,2,0,2],2,'次のカードの魔力−1'],['竜の巣',[3,4,0,3],2,'麦2を4点に変換'])
 const homes=q=>q.city.filter(b=>b?.id===housingId).length
 const capacity=q=>g.housing?Math.min(maxWorkers(),maxWorkers()-homeLimit()+homes(q)):maxWorkers()
-const homeLimit=()=>g.shortYear?1:2
+const homeLimit=()=>g.lake||g.shortYear?1:2
 const schoolFee=()=>g.shortYear?1:2
 const schoolGold=()=>schoolFee()-Number(p?.trait===4)
 const feeText=()=>'麦'+schoolFee()+(schoolGold()?'・金'+schoolGold():'')
-const baseCost=id=>g.shortYear&&id===housingId?[1]:types[id][1]
+const baseCost=id=>g.lake&&id===9?[1,g.years===1?4:2,0,1]:g.shortYear&&id===housingId?[1]:types[id][1]
 const housingRule=(short=g.shortYear,seasonal=g.seasonal,extra=g.royal||g.individual)=>short?(extra?'先手の緑は石1を追加。':'先手の追加資源なし。')+'住宅は木1（春は無料）。建てたら学校で麦1・金1を払い、3人目を迎えられます。':('先手の緑は開始時に'+(seasonal?'麦1':'石1・麦1')+'を追加。')+'増員するたびに、大工で住宅を1軒建ててから学校へ。'
 const seasons=[['春','建設の木 −1'],['夏','畑の麦 ＋1'],['秋','市場の売値 ＋1'],['冬','食事の麦 ＋1']]
 const limit=()=>8*(g.years||1)
@@ -74,6 +74,7 @@ const annualOracle=()=>g.specialV2&&g.years===2
 const oracleSpent=q=>annualOracle()&&q.oracleYear===year()
 const pastureGold=count=>g.specialV2?Math.min(count,3):count
 function effectText(id){
+ if(g.lake)return lakeEffect(id,g.years)
  const original=g.realm&&onBoard?types[id][3].replaceAll('学校','召喚の門').replaceAll('役場','研究所').replaceAll('市場','錬金工房'):types[id][3]
  if(!g.specialV2)return original
  if(id===16)return '金1。建てた次の周から、生産前に自分のサイコロ1個を＋1か−1できます（1〜6の範囲）。'+(annualOracle()?'各年1回。2年目の春に回復し、持ち越しなし。':'毎周1回。')
@@ -105,7 +106,8 @@ function placement(t,i,id){
  city[i]={id}
  const add=(name,label,value,other=false)=>effects.push({name,label,value,other})
  if(id===1&&i%5===forestCol(t))add('森沿い','木',1)
- if(id===7&&i%5===riverCol(t))add('川沿い','金',2)
+ if(g.lake&&g.years===2&&id===12&&city.some((b,k)=>b?.id===7&&k%5===riverCol(t)&&adjacent(k,i)&&!near(g.p[t],k,12)))add('川沿いの港','金',1)
+ if(id===7&&i%5===riverCol(t))add('川沿い','金',g.lake&&g.years===2&&!near(g.p[t],i,12)?1:2)
  for(const e of connections(cities))if(touches(e,t,i)){
  const name=(e.via!=null?'橋経由・':'')+types[cities[e.st][e.sk].id][0]+' → '+types[cities[e.t][e.k].id][0]
  add(name,e.label,e.value,e.t!==t)
@@ -154,9 +156,60 @@ function near(q,k,id){
  return sum
  },0)
 }
+// 紙版「湖畔の街」製品試作06、2人卓。保存済みの旧対戦には適用しない。
+function lakeGame(years,first=Math.floor(Math.random()*2)){
+ const game=fresh(years,years+1)
+ Object.assign(game,{lake:true,first,turn:first,cap:years+2,special:[],frames:[],started:true})
+ game.p[0].r=[3,2,3,2]
+ return game
+}
+const lakeOrder='最初の先手を抽選し、先手・後手をA・Bとすると、各周の先手は A → B → B → A の繰り返し。'
+const lakeHousing='1年戦は2→3人、2年戦は3→4人。住宅は各街1軒。学校での増員は1回だけ。'
+const lakeNumbers='建てるときは自分の街で軒数が最も少ない目から選びます。家は1、住宅は数えず、強化しても1軒。全て同数なら自由です。建設後の変更はできません。'
+const lakeScoring='上下左右の隣接で、パン屋と商店5点、港と銀行3点、畑と風車は1年1点・2年5点、鉱山と工場は1年だけ1点。1年戦で働き手2人・お城なしなら5点。最高の1つだけ加算。'
+const lakeTrade='森（木2・石1）→ 麦（麦2・木1）→ 商人（異なる材料2種を1個ずつ渡して金3）→ 石（石2・麦1）の順に毎周移動。各年、各街の初回は無料で＋1点。以降は金1を先払い。'
+const lakePorts=['森','麦','商人','石']
+const portIndex=()=>(g.round-1)%4
+const lakeUsed=()=>g.p.some(q=>q.sailed===g.round)
+const lakeFree=()=>p.sailYear!==year()
+function lakeShip(){
+ const k=portIndex(),free=lakeFree(),fee=free?0:1
+ const offer=(out,gain)=>{
+ const cost=[...out,fee],text=resource(cost)+' → '+resource(gain)+(free?' ＋1点':'')
+ return btn(text,()=>{
+ if(lakeUsed()||!can(cost)||free!==lakeFree())return
+ finishJob(-4,lakePorts[k]+'の港　'+text,cost,()=>{
+ gain.forEach((x,i)=>p.r[i]+=x);p.sailed=g.round;p.sailYear=year();if(free)p.vp++
+ })
+ },'gold',!lakeUsed()&&can(cost))}
+ const options=k===2?[[1,1,0],[1,0,1],[0,1,1]].map(c=>offer(c,[0,0,0,3])).join(''):offer([0,0,0],[[2,1],[1,0,2],[],[0,2,1]][k])
+ dialog('交易船　'+lakePorts[k]+'の港','<p>働き手1人・全体で毎周1枠　次は'+lakePorts[(k+1)%4]+'の港</p><p>手元　'+goods(p.r)+'</p><p>'+(free?'今年初めての乗船。運賃無料で＋1点！':'運賃は金1。乗船前に必要です。')+'</p>'+options+'<p>'+lakeTrade+'</p>'+btn('仕事場に戻る',workList))
+}
+function lakeBonus(q){
+ const pair=(a,b)=>q.city.some((x,i)=>x?.id===a&&near(q,i,b)>0)
+ return [['パン屋と商店',pair(5,6)?5:0],['畑と風車',pair(3,4)?(g.years===1?1:5):0],['港と銀行',pair(7,12)?3:0],['鉱山と工場',g.years===1&&pair(2,8)?1:0],['小さな街',g.years===1&&q.people===2&&!has(q,11)?5:0]].reduce((a,b)=>b[1]>a[1]?b:a,['なし',0])
+}
+const lakeStock=[0,4,4,6,4,4,4,4,4,4,4,2,3,2,3]
+function remaining(id){
+ const total=id===housingId?2:lakeStock[id]+(g.years===2?(id===9||id===12?1:id<=10?2:0):0)
+ return total-g.p.reduce((n,q)=>n+q.city.filter(b=>b?.id===id).length,0)
+}
+function numberAllowed(n){
+ if(!g.lake)return true
+ const counts=digits.map(d=>p.city.filter(b=>b?.n===d).length)
+ return counts[n-1]===Math.min(...counts)
+}
+const jobCapacity=j=>g.lake&&j===3&&g.round===1?2:jobs[j][2]
+function lakeEffect(id,y){
+ if(id===4)return '麦1。隣の畑の麦＋1。'+(y!==1?'2年戦は畑の隣なら風車が働くたび＋1点。':'')
+ if(id===7)return '通常は金2。川沿いは'+(y===1?'金4。':(y===2?'':'1年戦は金4、2年戦は')+'金3、銀行が隣なら金4。')
+ if(id===10&&y!==1)return types[id][3]+'。2年戦は別に1軒＋4点。'
+ return types[id][3]
+}
+
 function parts(q){
  const home=q.city.findIndex(b=>b?.id===0),f=goals[g.goal][1],o=g.p[1-g.p.indexOf(q)]
- return [q.city.reduce((v,b)=>v+(b?types[b.id][2]+(b.up?1:0):0),0),2*near(q,home,10)-near(q,home,8),q.people,Math.floor(q.r[3]/3),q.vp,-q.short,f(q)>f(o)?4:0,...(g.royal?[q.royalPoints]:[]),...(g.individual?[q.traitPoints||0]:[]),...(g.realm?realmParts(q):[])]
+ return [q.city.reduce((v,b)=>v+(b?types[b.id][2]+(b.up?1:0):0),0),2*near(q,home,10)-near(q,home,8),q.people,Math.floor(q.r[3]/3),q.vp,-q.short,f(q)>f(o)?4:0,...(g.royal?[q.royalPoints]:[]),...(g.individual?[q.traitPoints||0]:[]),...(g.realm?realmParts(q):[]),...(g.lake?[lakeBonus(q)[1],g.years===2?q.city.filter(b=>b?.id===10).length*4:0]:[])]
 }
 const score=q=>parts(q).reduce((a,b)=>a+b,0)
 function produce(q,t,detail=null,preview=null){
@@ -176,13 +229,13 @@ function produce(q,t,detail=null,preview=null){
  case 25:q.wiz.mana++;r[3]+=2;break
  case 26:q.wiz.school++;break
  case 27:if(r[2]>=2){r[2]-=2;q.vp+=4}break
- case 0:case 4:r[2]++;break
+ case 0:case 4:r[2]++;if(id===4&&g.lake&&g.years===2&&a(3))q.vp++;break
  case 1:r[0]+=3+(k%5===forestCol(t)?1:0);break
  case 2:r[1]+=2+a(8);break
  case 3:r[2]+=3+Number(q.trait===0&&!!g.individual)+a(4)+Number(season()===1);break
  case 5:if(r[2]){r[2]--;r[3]+=3+2*a(6)}break
  case 6:r[3]+=2;break
- case 7:r[3]+=k%5===riverCol(t)?4:2;break
+ case 7:r[3]+=k%5===riverCol(t)?(g.lake&&g.years===2&&!a(12)?3:4):2;break
  case 8:r[1]+=2;break
  case 9:q.vp+=2;break
  case 10:r[3]++;break
@@ -204,7 +257,7 @@ function produce(q,t,detail=null,preview=null){
  if(id>=22&&id<=26)extra(['魔力','特殊面の割引','次の手札','魔力','カードの割引'][id-22],id===22?2:1)
  if(id===3){if(g.individual&&q.trait===0)extra('農業の街',1);extra('風車の麦',a(4));extra('夏の麦',Number(season()===1))}
  if(id===5&&before[2])extra('商店の金',2*a(6))
- if(id===7&&k%5===riverCol(t))extra('川沿いの金',2)
+ if(id===7&&k%5===riverCol(t))extra('川沿いの金',r[3]-before[3]-2)
  const delta=values(q).map((v,i)=>v-before[i])
  line.count++
  if(!delta.some(Boolean)&&!(id>=22&&id<=26))line.miss++
@@ -356,7 +409,7 @@ const companions=[
 const realmJobs=['妖精の森','農場','錬金工房','召喚の門','建築所','水晶山','星の祭壇','研究所']
 const jobName=j=>g.realm?realmJobs[j]:jobs[j][0]
 const realmSeasons=()=>g.realm? [seasons[0],['夏','畑の麦＋1・魔力＋1'],['秋','売値＋1・魔法の価格−1'],seasons[3]]:seasons
-const fullJob=j=>j===3&&g.realm?g.used[j].includes(g.turn):g.used[j].length>=jobs[j][2]
+const fullJob=j=>j===3&&g.realm?g.used[j].includes(g.turn):g.used[j].length>=jobCapacity(j)
 const petLevel=f=>1+Number(f.x>=3)+Number(f.x>=6)
 const petName=f=>f.id<0?'見習い'+(-f.id):companions[f.id][0]+companions[f.id][1]
 const petScore=q=>q.pets.reduce((s,f)=>s+[0,1,3,6][petLevel(f)],0)
@@ -799,7 +852,7 @@ function completeJob({t,j,label,totals,built,before},id){
  remember({kind:'meal',food})
  g.history.unshift(g.round+'周　'+food)
  if(atEnd()){pauseClock();g.end=true;archiveGame();render();showAchievement();return}
- g.personal=null;g.round++;g.turn=g.seasonal||g.realm?seasonalOrder(g.round):(g.round-1)%2;g.dice=[];g.used=jobs.map(()=>[])
+ g.personal=null;g.round++;g.turn=g.lake?(g.first^seasonalOrder(g.round)):g.seasonal||g.realm?seasonalOrder(g.round):(g.round-1)%2;g.dice=[];g.used=jobs.map(()=>[])
  if(g.realm)g.p.forEach(q=>{delete q.selectedPet;q.pets.forEach(f=>f.used=false)})
  if(g.magic)g.p.forEach(q=>Object.assign(q.wiz,{free:false,discount:0,half:false,king:false}))
  if(g.round===9){g.p[0].city.push(...Array(5).fill(null));g.p[1].city.unshift(...Array(5).fill(null))}
@@ -854,7 +907,7 @@ function bank(t,active,animate){
  const dice='<div class="dice '+(g.magic?'magicDice ':'')+(animate?'rolling':'')+'">'+(g.dice.length?(g.personal?.[t]||g.dice):['?','?','?']).map(n=>'<b>'+(n==='?'?n:pip(n))+'</b>').join('')+'</div>'
  const info='<div class="left"><span class="score">'+townLabel(g,t)+'　'+score(q)+'点</span><div class="goods">'+q.r.map((v,i)=>'<span>'+icons[i]+' '+v+'</span>').join('')+'</div><small>残り '+q.left+' / '+q.people+'人　食事 🌾'+foodCost(q)+(g.magic?'　✦ '+q.wiz.mana:'')+'</small></div>'
  const controls=active&&g.end?'<strong>決算　全'+limit()+'周終了</strong>'+btn('結果を見る',scores,'gold'):active?'<strong>'+(limit()>8?year()+'年目 ':'')+g.round+(atEnd()?'周・最終　':' / '+limit()+'周　')+colors[t]+'の番</strong>'+dice+
- (g.dice.length?btn(g.trade?'仕事場・交易':'仕事場を選ぶ',workList,'gold'):btn('サイコロを振る',roll,'gold'))+
+ (g.dice.length?btn(g.lake&&!lessonRun?'仕事場・交易船（'+lakePorts[portIndex()]+'）':g.trade?'仕事場・交易':'仕事場を選ぶ',workList,'gold'):btn('サイコロを振る',roll,'gold'))+
  (g.magic&&q.left===1&&g.dice.length&&!atEnd()&&(!q.wiz.changed||!q.wiz.bought)?'<small class="lastMage">購入・改造はこの人を送る前に</small>':'')+'<div class="tools">'+(g.magic?btn('魔法・手札',()=>magicMenu(g.dice.length?0:4),'arcane'):btn('遊び方',help))+' '+btn('得点',scores)+' '+btn('記録',historyBox)+'</div>':
  (g.seasonal&&!g.end?'<strong class="upnext side'+seasonalOrder(g.round+1)+'">'+(atEnd()?'この周で決算':'次の周の先手　'+colors[seasonalOrder(g.round+1)])+'</strong>':'<strong>'+(g.magic?'☽　魔法の王国　✧':g.individual?traits[q.trait][0]+'の街':'ふたつの街')+'</strong>')+dice+'<small>今回の目標　＋4点</small><span>'+goals[g.goal][0]+'</span>'+'<div class="tools">'+btn('得点',scores)+btn('戦績',album)+btn('設定',settings)+'</div>'
  return '<div class="bank '+(t?'red ':'')+(active&&!g.end?'active':'')+'">'+info+'<div class="town">'+edges(t)+land(t,null,animate)+'</div><div class="right">'+controls+(active&&g.end?btn('戦績',album):'')+'</div></div>'
@@ -888,7 +941,7 @@ function render(animate=false){
  board.className='fixed season'+season()+(g.magic?' moonRealm':'')
  const middle=jobs.map(([name,desc,cap],j)=>{
  if(g.realm){name=jobName(j);if(j===3)desc='各街1回'}
- const used=g.used[j],full=fullJob(j)
+ cap=jobCapacity(j);const used=g.used[j],full=fullJob(j)
  const slots=g.realm&&j===3?'':Array.from({length:cap},(_,i)=>'<i class="pawn p'+used[i]+'"></i>').join('')
  return btn('<span class="tag">'+name+' '+slots+'<small>'+(full?(j===4?'満員・一覧':'満員'):desc)+'</small></span>',()=>work(j),'job '+(full?'full':''),true,'aria-label="'+name+'"')
  }).join('')
@@ -908,7 +961,7 @@ function dialog(title,html,close=true){
  if(!el){el=document.createElement('div');el.className='overlay';board.append(el)}
  el.innerHTML='<div class="panel"><h2>'+title+'</h2>'+html+'<div>'+(close?btn('閉じる',()=>{el.remove()}):'')+'</div></div>'
 }
-function workList(){dialog(g.realm?'使い魔を送る':'働き手を1人送る','<p>'+goods(p.r)+'</p>'+(g.realm?petSelector():'')+jobs.map(([n,d,c],j)=>btn(jobName(j)+'　'+(g.realm&&j===3?'召喚':d)+'<small>'+(j===4&&fullJob(j)?'満員・一覧を見る':g.realm&&j===3?(fullJob(j)?'使用済み':'各街1回'):'空き '+(c-g.used[j].length)+'人')+'</small>',()=>work(j),'',p.wiz?.king||j===4||!fullJob(j))).join('')+(g.trade?btn('川の交易　'+(shipped(p)?'配達済':'注文を見る'),trade,'gold'):'')+(g.magic?btn('魔法の泉　魔力＋3<small>'+(g.well===g.round?'今周は使用済み':'1人送る・毎周先着1人')+'</small>',()=>finishJob(-3,'魔力＋3',[],()=>{p.wiz.mana+=3;g.well=g.round}),'',g.well!==g.round):'')+btn('麦1個を拾う',()=>finishJob(-1,'麦を拾った',[],()=>p.r[2]++)))}
+function workList(){dialog(g.realm?'使い魔を送る':'働き手を1人送る','<p>'+goods(p.r)+'</p>'+(g.realm?petSelector():'')+jobs.map(([n,d,c],j)=>btn(jobName(j)+'　'+(g.realm&&j===3?'召喚':d)+'<small>'+(j===4&&fullJob(j)?'満員・一覧を見る':g.realm&&j===3?(fullJob(j)?'使用済み':'各街1回'):'空き '+(jobCapacity(j)-g.used[j].length)+'人')+'</small>',()=>work(j),'',p.wiz?.king||j===4||!fullJob(j))).join('')+(g.lake?btn('交易船　'+lakePorts[portIndex()]+'の港<small>'+(lakeUsed()?'満員':lakeFree()?'無料・＋1点':'運賃 金1')+'</small>',lakeShip,'gold',!lakeUsed()):'')+(g.trade?btn('川の交易　'+(shipped(p)?'配達済':'注文を見る'),trade,'gold'):'')+(g.magic?btn('魔法の泉　魔力＋3<small>'+(g.well===g.round?'今周は使用済み':'1人送る・毎周先着1人')+'</small>',()=>finishJob(-3,'魔力＋3',[],()=>{p.wiz.mana+=3;g.well=g.round}),'',g.well!==g.round):'')+btn('麦1個を拾う',()=>finishJob(-1,'麦を拾った',[],()=>p.r[2]++)))}
 function work(j){
  if(j===4)return shop()
  if(g.end)return scores()
@@ -936,19 +989,19 @@ function work(j){
  dialog(jobName(j)+'　残り'+p.left+'人','<p>手元　'+goods(p.r)+'</p>'+body+'<p>'+btn('ほかの仕事を見る',workList)+'</p>')
 }
 // Limit repeated point engines while keeping production chains open.
-const capped=id=>id===housingId?(!g.housing||homes(p)>=homeLimit()):g.special&&[11,13,16,17,19].includes(id)&&has(p,id)
+const capped=id=>g.lake&&remaining(id)<=0?true:id===housingId?(!g.housing||homes(p)>=homeLimit()):g.special&&[11,13,16,17,19].includes(id)&&has(p,id)
 function shop(k,filter=0,top=0){
  const reason=g.end?'決算済み':!g.dice.length?'サイコロを振ってから建設できます':!p.wiz?.king&&g.used[4].length>=2?'大工は満員です':!p.city.includes(null)?'空き地がありません':''
  const ids=[...(g.magic?[22,23,24,25,26,27]:[]),...(g.housing?[housingId]:[]),...types.map((_,i)=>i).filter(i=>i>0&&i<housingId&&(i<15||g.special?.includes(i)))]
  const ready=id=>!reason&&!capped(id)&&can(price(id))
  const special=id=>id>=15&&id<housingId
- const filters=['すべて','建設可 '+ids.filter(ready).length,'通常','特別']
+ const filters=g.lake?['すべて','建設可 '+ids.filter(ready).length]:['すべて','建設可 '+ids.filter(ready).length,'通常','特別']
  const menu=filters.map((label,i)=>btn(label,()=>shop(k,i),filter===i?'gold':'',i!==1||ids.some(ready),'aria-pressed="'+(filter===i)+'"')).join('')
  const rows=ids.filter(id=>[true,ready(id),!special(id),special(id)][filter]).map(id=>{
   const [name,,v]=types[id],cost=price(id)
   const missing=cost.map((x,i)=>Math.max(0,x-p.r[i]))
-  const note=capped(id)?'上限に到達':!can(cost)?resource(missing)+'不足':''
-  const body='<span class="bookName">'+art(id)+'<span>'+name+(special(id)?'<small>特別</small>':'')+'</span></span><span>'+resource(cost)+(note?'<small>'+note+'</small>':'')+'</span><b>'+v+'点</b><span>'+effectText(id)+'</span><strong>'+(ready(id)?'選ぶ':'詳細')+' 〉</strong>'
+  const note=g.lake&&remaining(id)<=0?'売り切れ':capped(id)?'上限に到達':!can(cost)?resource(missing)+'不足':''
+  const body='<span class="bookName">'+art(id)+'<span>'+name+(g.lake?'<small>残り '+remaining(id)+'軒</small>':'')+(special(id)?'<small>特別</small>':'')+'</span></span><span>'+resource(cost)+(note?'<small>'+note+'</small>':'')+'</span><b>'+v+'点</b><span>'+effectText(id)+'</span><strong>'+(ready(id)?'選ぶ':'詳細')+' 〉</strong>'
   return btn(body,()=>{
    const y=board.querySelector('.shopScroll').scrollTop
    choose(id,k,()=>shop(k,filter,y))
@@ -962,16 +1015,16 @@ function shop(k,filter=0,top=0){
 function choose(id,k,back=()=>shop(k)){
  const [n,,v,e]=types[id]
  const free=!g.end&&g.dice.length&&(p.wiz?.king||g.used[4].length<2)&&p.city.includes(null)
- dialog(n+'　'+v+'点',(k==null?'':placement(g.turn,k,id).detail)+'<p>'+effectText(id)+(g.special&&[11,13,16,17,19].includes(id)?'（街に1軒まで）':'')+'</p><p>必要　'+goods(price(id))+'　／　手元　'+goods(p.r)+'</p>'+btn('一覧へ',back)+btn(capped(id)?(id===housingId?'住宅は'+homeLimit()+'軒まで':'街に1軒まで'):!free?'今は建てられません':!can(price(id))?'材料が足りません':k==null?'建てる場所を選ぶ':id===housingId?'場所を確認':'数字を選ぶ',()=>k==null?place(id):number(id,k),'gold',!capped(id)&&free&&can(price(id))))
+ dialog(n+'　'+v+'点',(k==null?'':placement(g.turn,k,id).detail)+'<p>'+effectText(id)+(g.special&&[11,13,16,17,19].includes(id)?'（街に1軒まで）':'')+'</p><p>必要　'+goods(price(id))+'　／　手元　'+goods(p.r)+'</p>'+btn('一覧へ',back)+btn(g.lake&&remaining(id)<=0?'売り切れ':capped(id)?(id===housingId?'住宅は'+homeLimit()+'軒まで':'街に1軒まで'):!free?'今は建てられません':!can(price(id))?'材料が足りません':k==null?'建てる場所を選ぶ':id===housingId?'場所を確認':'数字を選ぶ',()=>k==null?place(id):number(id,k),'gold',!capped(id)&&free&&can(price(id))))
 }
 function place(id){dialog(types[id][0]+'　空き地をタップ','<small>'+(g.turn?'左':'右')+'端が川沿い。金色はプラス、赤はマイナス。上下左右が隣です。</small>'+edges(g.turn)+land(g.turn,k=>number(id,k),false,id)+btn('建物を選び直す',()=>shop()))}
 function number(id,k){
  if(id===housingId)return dialog('住宅　1点',placement(g.turn,k,id).detail+'<p>'+screenRow(g.turn,k)+'段目・左から'+(k%5+1)+'番目　'+goods(price(id))+'</p><p>住める人数 '+capacity(p)+'人 → '+(capacity(p)+1)+'人<br>建設後、学校で増員できます。</p>'+btn('場所を変える',()=>place(id))+btn('建てる',()=>{if(!p.city[k]&&!capped(id))finishJob(4,'住宅を建設',price(id),()=>p.city[k]={id,n:0})},'gold'))
- dialog(types[id][0]+'　働く目を選ぶ',placement(g.turn,k,id).detail+'<p>'+effectText(id)+'</p><p>次の周から、この数字が出るたびに働きます。<br>今の街で同じ数字を持つ建物の数</p>'+[1,2,3,4,5,6].map(n=>btn(pip(n)+'<small>'+p.city.filter(b=>b?.n===n).length+'軒</small>',()=>confirmBuild(id,k,n),'number')).join('')+'<p>'+btn('場所を変える',()=>place(id))+'</p>')
+ dialog(types[id][0]+'　働く目を選ぶ',(g.lake?'<p>'+lakeNumbers+'</p>':'')+placement(g.turn,k,id).detail+'<p>'+effectText(id)+'</p><p>次の周から、この数字が出るたびに働きます。<br>今の街で同じ数字を持つ建物の数</p>'+[1,2,3,4,5,6].map(n=>btn(pip(n)+'<small>'+p.city.filter(b=>b?.n===n).length+'軒</small>',()=>confirmBuild(id,k,n),'number',numberAllowed(n))).join('')+'<p>'+btn('場所を変える',()=>place(id))+'</p>')
 }
 function confirmBuild(id,k,n){
  const name=types[id][0]
- dialog(name+'　出目 '+pip(n),placement(g.turn,k,id).detail+'<p>'+screenRow(g.turn,k)+'段目・左から'+(k%5+1)+'番目　'+goods(price(id))+'</p>'+btn('数字を変える',()=>number(id,k))+btn('建てる',()=>{if(!p.city[k])finishJob(4,name+' '+pip(n)+' を建設',price(id),()=>p.city[k]={id,n})},'gold'))
+ dialog(name+'　出目 '+pip(n),placement(g.turn,k,id).detail+'<p>'+screenRow(g.turn,k)+'段目・左から'+(k%5+1)+'番目　'+goods(price(id))+'</p>'+btn('数字を変える',()=>number(id,k))+btn('建てる',()=>{if(!p.city[k]&&!capped(id)&&numberAllowed(n))finishJob(4,name+' '+pip(n)+' を建設',price(id),()=>p.city[k]={id,n})},'gold'))
 }
 
 const practiceSteps=[
@@ -1002,9 +1055,9 @@ const townSteps=[
  ['畑','畑は麦を作る建物。行を押して費用と効果を見てみよう。',null,'.buildRow'],
  ['建てる場所を選ぶ','畑は通常、木1個。春は建設に使う木が1個減るので、今は無料です。'],
  ['','家の右隣をタップ。後で畑の上下左右に風車を置くと、麦が増えます。',null,'.tile[data-slot="8"]'],
- ['','畑が働く数字を決めます。家の「1」と分けて「5」にしてみよう。',4],
+ ['','軒数が最少の目を選べます。今は2〜6が0軒。今回は「5」を選ぼう。',4],
  ['建てる','建てたら1人目の仕事は完了。畑が働くのは次の周からです。'],
- ['仕事場を選ぶ','赤は山で石を集めました。緑の残り1人で得点を狙おう。'],
+ ['仕事場を選ぶ','赤は山へ。仕事場には毎周移動する交易船もあります。今回はお祭りへ。'],
  ['お祭り','お祭りは毎周先着1人。手元の麦を得点に変えられます。'],
  ['麦2で3点をもらう','麦を2個使って3点。赤の最後の仕事が終わると、自動で食事です。']
 ]
@@ -1012,8 +1065,8 @@ function startTownLesson(){startLesson(true)}
 function startLesson(town=false){
  if(!lessonRun){pauseClock();lessonRun={prev:g,active:onBoard}}
  lessonRun.step=0;lessonRun.town=town
- g=fresh(2,2);g.frames=[];g.started=true
- if(town){render();lessonPaint();return}
+ g=town?lakeGame(1,0):fresh(2,2);g.frames=[];g.started=true
+ if(town){g.goal=0;render();lessonPaint();return}
  startRealm()
  g.market=[6,...g.market.filter(i=>i!==6)].slice(0,8)
  const w=g.p[0].wiz
@@ -1058,28 +1111,31 @@ function magicStart(){
 }
 function reset(years=2,workers=2,exp=false,royal=false,individual=false){
  const extra=royal||individual,seasonal=exp&&(!extra||years===2)
+ const lake=!exp&&!extra
+ const preferredWorkers=workers
+ if(lake)workers=years+1
  const previous=board.querySelector('.setup')
  const towns=previous?[...previous.querySelectorAll('input')].map(x=>x.value):['','']
  const choice=previous?.querySelector('select').value||'random'
  const change=(a,b)=>reset(a,b,exp,royal,individual)
  const option=(label,n,v,action)=>btn(label,action,n===v?'gold':'',true,'aria-pressed="'+(n===v)+'"')
- dialog('対戦の設定','<div class="options setup">'+option('通常版',true,!exp&&!extra,()=>reset(years,workers))+btn('✦ 魔法の王国　2年限定',magicStart,'arcane')+'<small>通常版の追加ルールは組み合わせ自由</small>'+
+ dialog('対戦の設定','<div class="options setup">'+option('通常版',true,!exp&&!extra,()=>reset(years,workers))+btn('✦ 魔法の王国　2年限定',magicStart,'arcane')+'<small>下の拡張を選ぶと従来ルールで遊べます。拡張は組み合わせ自由</small>'+
  '<div class="modules">'+[
- ['川の交易','季節の注文に配達して得点',exp,()=>reset(years,workers,!exp,royal,individual)],
- ['王様のお願い','3枚の依頼を早い者勝ちで達成',royal,()=>reset(years,workers,exp,!royal,individual)],
- ['街の個性','各自3つから能力を1つ選択',individual,()=>reset(years,workers,exp,royal,!individual)]
+ ['川の交易','季節の注文に配達して得点',exp,()=>reset(years,preferredWorkers,!exp,royal,individual)],
+ ['王様のお願い','3枚の依頼を早い者勝ちで達成',royal,()=>reset(years,preferredWorkers,exp,!royal,individual)],
+ ['街の個性','各自3つから能力を1つ選択',individual,()=>reset(years,preferredWorkers,exp,royal,!individual)]
  ].map(([name,text,on,click])=>option((on?'✓ ':'')+name+'<small>'+text+'</small>',true,on,click)).join('')+'</div>'+
  btn('通常版を1周練習',startTownLesson)+btn('拡張版の遊び方',expansionGuide)+'<h3>何年遊ぶ？</h3>'+
- option('1年　8周',1,years,()=>change(1,workers))+option('2年　16周',2,years,()=>change(2,workers))+
+ option('1年　8周',1,years,()=>change(1,preferredWorkers))+option('2年　16周',2,years,()=>change(2,preferredWorkers))+
  '<p>'+(years===2?'9周目から5区画追加。街を育てたまま、もう一度春から。':'15区画の街で、春から冬までひと巡り。')+'</p><h3>最初の働き手</h3>'+
- (years===1?'<b>2人　最大3人</b>':option('2人　最大4人',2,workers,()=>change(years,2))+option('3人　最大5人',3,workers,()=>change(years,3)))+
- '<p>'+housingRule(years===1,seasonal,extra)+(seasonal?'<br>春・秋は緑から、夏・冬は赤から始まります。':'')+'</p><p>ふたり合わせて毎周'+(years===1?'4〜6':workers*2+'〜'+(workers+2)*2)+'手。最初の食事は各自、麦'+(years===1?0:workers-2)+'個。冬はさらに1個必要です。</p>'+
- '<label>共通目標　<select><option value="random">おまかせ（'+(exp?'全8種':'基本4種')+'）</option>'+goals.map(([n],i)=>'<option value="'+i+'" '+(choice===String(i)?'selected':'')+'>'+n+'</option>').join('')+'</select></label><p>街の名前（任意）<br>'+towns.map((name,t)=>'<label>'+colors[t]+'<input maxlength="7" placeholder="'+playerName(t)+'の街" value="'+escapeText(name)+'"></label>').join('')+'</p></div>'+
+ (lake?'<b>'+workers+'人　最大'+(workers+1)+'人</b>':years===1?'<b>2人　最大3人</b>':option('2人　最大4人',2,workers,()=>change(years,2))+option('3人　最大5人',3,workers,()=>change(years,3)))+
+ '<p>'+(lake?'紙版06　先手は抽選。両街とも木3・石2・麦3・金2。住宅と学校で1人増員できます。':housingRule(years===1,seasonal,extra))+(seasonal?'<br>春・秋は緑から、夏・冬は赤から始まります。':'')+'</p><p>ふたり合わせて毎周'+(years===1?'4〜6':workers*2+'〜'+(workers+2)*2)+'手。最初の食事は各自、麦'+(years===1?0:workers-2)+'個。冬はさらに1個必要です。</p>'+
+ '<label>共通目標　<select><option value="random">おまかせ（'+(exp?'全8種':'基本4種')+'）</option>'+goals.slice(0,lake?4:goals.length).map(([n],i)=>'<option value="'+i+'" '+(choice===String(i)?'selected':'')+'>'+n+'</option>').join('')+'</select></label><p>街の名前（任意）<br>'+towns.map((name,t)=>'<label>'+colors[t]+'<input maxlength="7" placeholder="'+playerName(t)+'の街" value="'+escapeText(name)+'"></label>').join('')+'</p></div>'+
  btn(individual?'個性を選ぶ':'この設定で始める',()=>{
  const names=[...board.querySelectorAll('.setup input')].map(x=>x.value.trim())
  const goal=board.querySelector('.setup select').value
  function begin(selected){
- pauseClock();g=fresh(years,workers);g.started=true;g.trade=exp;g.frames=[]
+ pauseClock();g=lake?lakeGame(years):fresh(years,workers);g.started=true;g.trade=exp;g.frames=[]
  g.royal=royal;g.individual=individual
  if(royal){g.deck=shuffleIds(requests.length);for(const q of g.p){q.claims=[];q.royalPoints=0}}
  if(individual)g.p.forEach((q,t)=>q.trait=selected[t])
@@ -1180,8 +1236,15 @@ function closeGuide(){
 function help(i=0){
  if(!board.querySelector('.lesson'))guideStart=fn.length
  else fn.length=guideStart
- const [,title,a,b,c,caption]=guidePages[i]
- const tabs=guidePages.map(([s],j)=>btn(s,()=>help(j),i===j?'gold':'',true,'aria-pressed="'+(i===j)+'"')).join('')
+ const pages=guidePages.slice()
+ if(!onBoard||g.lake){
+ pages[1]=[...pages[1].slice(0,5),'交互に1人ずつ送ります。学校は第1周だけ2人、以降1人。船は全体で毎周1人。<br>'+lakeOrder]
+ pages[2]=[...pages[2].slice(0,5),lakeNumbers+'<br>建物は共通在庫です。売り切れに注意！']
+ pages[3]=['交易船','働き手1人で今の港へ',['1周目','森の港'],['年内初回','運賃なし'],['受け取る','木2・石1・1点'],lakeTrade]
+ pages[5]=[...pages[5].slice(0,5),'通常の得点に決算ボーナスを1つ加えます。2年戦はさらに公園1軒ごとに＋4点。<br>詳しくは「ルール早見表」→「得点」へ。']
+ }
+ const [,title,a,b,c,caption]=pages[i]
+ const tabs=pages.map(([s],j)=>btn(s,()=>help(j),i===j?'gold':'',true,'aria-pressed="'+(i===j)+'"')).join('')
  const stage=[a,b,c].map(([label,body],j)=>'<div class="rgPart" style="--step:'+j+'"><span class="stepName">'+label+'</span><b>'+body+'</b></div>').join('<i>→</i>')
  const extra=i===4?(g.housing?'増員には住宅を建ててから学校へ。増員した周から食事が必要です。':''):(i===5&&g.trade&&onBoard?'配達で得た点も合計に入ります。':'')
  dialog('ふたつの街　遊び方　'+(i+1)+' / 6',
@@ -1245,8 +1308,8 @@ function seasonBar(){
 function seasonInfo(){
  dialog(labelMode(g)+'　四季の暦',(g.royal||g.individual?btn('今回の拡張',expansionPanel):'')+'<p>目標　'+goals[g.goal][0]+'　＋4点</p>'+(g.trade?'<small>⚓ 川の交易　各季節に1回、働き手1人で配達。先着＋1点。画面下の「川の交易」で注文を確認できます。</small>':'')+(!g.special?'<p>今回は従来ルールです。次の対戦から四季と特別な建物が登場します。</p>':'')+
  realmSeasons().map(([s,e],i)=>'<p class="'+(season()===i?'today':'')+'">'+((year()-1)*8+1+i*2)+'〜'+((year()-1)*8+2+i*2)+'周　'+s+'　'+e+(g.seasonal||g.realm?'　先手 '+(i%2?'赤→緑':'緑→赤'):'')+'</p>').join('')+
- (g.special?'<small>今回の特別な建物　✦</small>'+g.special.map(id=>btn(art(id)+types[id][0],()=>choose(id))).join(''):'')+
- (g.housing?'<p>'+(g.realm?'赤は石1を追加。住宅を建てたら召喚の門へ。':housingRule())+'</p>':'')+'<p>「設定」で名前を登録できます。対戦結果はこのブラウザに保存します。</p>'+btn('設定',settings)+btn('戦績とアルバム',album)+btn('遊び方',help))
+ (g.lake?'<p>第1周の先手は'+colors[g.first]+'。'+lakeOrder+'</p><p>'+lakeNumbers+'</p><p>仕事場の交易船は毎周移動。各年初回は無料で＋1点。</p>':g.special?'<small>今回の特別な建物　✦</small>'+g.special.map(id=>btn(art(id)+types[id][0],()=>choose(id))).join(''):'')+
+ (g.housing?'<p>'+(g.lake?lakeHousing:g.realm?'赤は石1を追加。住宅を建てたら召喚の門へ。':housingRule())+'</p>':'')+'<p>「設定」で名前を登録できます。対戦結果はこのブラウザに保存します。</p>'+btn('設定',settings)+btn('戦績とアルバム',album)+btn('遊び方',help))
 }
 const badges=[
  ['農業大国','麦の累計獲得数が多い',q=>stats(q).wheat,'麦','個'],
@@ -1358,7 +1421,7 @@ function trade(){
 }
 const townName=(m,t)=>m.townNames?.[t]||((m.names||colors)[t]+'の街')
 const townLabel=(m,t)=>escapeText(townName(m,t))
-const labelMode=m=>m.magic?'魔法の王国':[m.trade&&'川の交易',m.royal&&'王様のお願い',m.individual&&'街の個性'].filter(Boolean).join('・')||'通常版'
+const labelMode=m=>m.lake?'通常版06':m.magic?'魔法の王国':[m.trade&&'川の交易',m.royal&&'王様のお願い',m.individual&&'街の個性'].filter(Boolean).join('・')||'通常版'
 const goalProgress=()=>goals[g.goal][0]+'（'+g.p.map(goals[g.goal][1]).join(' 対 ')+'）'
 function captureRound(){
  const tiles=g.p.map(q=>q.city.map(b=>b?1+b.id*16+(b.up?8:0)+b.n:0))
@@ -1377,7 +1440,7 @@ function production(b){
  return '<p>累計 '+(b.runs||0)+'回稼働　'+deltaText(b.total||[],'生産なし')+'</p>'
 }
 function matchEntry(){
- return {uid:g.uid,duration:g.elapsed,timedLate:g.timedLate,date:new Date().toLocaleDateString('ja-JP'),names:g.names||colors,points:g.p.map(score),towns:g.p.map(q=>q.city),titles:awards(),frames:g.frames,magic:g.magic,townNames:g.townNames,trade:g.trade,royal:g.royal,individual:g.individual,goal:g.goal}
+ return {lake:g.lake,first:g.first,uid:g.uid,duration:g.elapsed,timedLate:g.timedLate,date:new Date().toLocaleDateString('ja-JP'),names:g.names||colors,points:g.p.map(score),towns:g.p.map(q=>q.city),titles:awards(),frames:g.frames,magic:g.magic,townNames:g.townNames,trade:g.trade,royal:g.royal,individual:g.individual,goal:g.goal}
 }
 function review(m){
  const frames=m.frames,counts=Array(6).fill(0),last=frames.length-1
@@ -1467,7 +1530,7 @@ function exportAlbum(csv){
  const rows=[['日付','モード','時間（秒）','先手','先手得点','先手称号','後手','後手得点','後手称号','勝者','記録元']]
  if(csv)for(const m of games){
  const [a,b]=m.points
- rows.push([m.date,labelMode(m),m.duration==null?'':Math.floor(m.duration/1000),...m.names.flatMap((n,i)=>[n,m.points[i],m.titles[i].join('・')]),a===b?'引き分け':m.names[a>b?0:1],m.legacy?'旧版から復元':'対戦'])
+ rows.push([m.date,labelMode(m),m.duration==null?'':Math.floor(m.duration/1000),...[0,1].map(t=>t^Number(m.first===1)).flatMap(i=>[m.names[i],m.points[i],m.titles[i].join('・')]),a===b?'引き分け':m.names[a>b?0:1],m.legacy?'旧版から復元':'対戦'])
  }
  const data=csv?'\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n'):JSON.stringify({format:'two-towns',version:1,games})
  const a=document.createElement('a')
@@ -1538,7 +1601,7 @@ function album(){
  const d=data.get(name)||{w:0,l:0,d:0,hi:-Infinity,streak:0,best:0,starts:[0,0],wins:[0,0]}
  const delta=m.points[i]-m.points[1-i]
  d[delta>0?'w':delta<0?'l':'d']++;d.hi=Math.max(d.hi,m.points[i]);d.streak=delta>0?d.streak+1:0
- d.best=Math.max(d.best,d.streak);d.starts[i]++;if(delta>0)d.wins[i]++;data.set(name,d)
+ d.best=Math.max(d.best,d.streak);const seat=i^Number(m.first===1);d.starts[seat]++;if(delta>0)d.wins[seat]++;data.set(name,d)
  })
  const rate=(a,b)=>b?Math.round(a*100/b)+'%':'—'
  dialog('戦績と街のアルバム', btn('称号図鑑',()=>collection())+btn('バックアップ・CSV',()=>backup(),'gold')+btn('旧版の戦績を取り込む',()=>importScores(prompt('取り込みコードを貼り付けてください')))+
@@ -1547,10 +1610,10 @@ function album(){
 }
 function scores(){
  const [a,b]=g.p.map(score),final=g.end,rowCount=parts(g.p[0]).length
- const rows=['建物（強化＋1）','家の周り','働き手','金3ごとに1点',g.magic?'お祭り・出目・魔法':g.trade?'お祭り・出目・交易':'お祭りと出目','食事不足','目標',...(g.royal?['王様のお願い']:[]),...(g.individual?['個性の追加点']:[]),...(g.realm?['使い魔の育成','魔法陣','魔法の習得','大魔法']:[])].map((s,i)=>'<tr><td>'+s+'</td>'+g.p.map(q=>'<td>'+parts(q)[i]+'</td>').join('')+'</tr>').join('')
+ const rows=['建物（強化＋1）','家の周り','働き手','金3ごとに1点',g.lake?'お祭り・出目・交易船':g.magic?'お祭り・出目・魔法':g.trade?'お祭り・出目・交易':'お祭りと出目','食事不足','目標',...(g.royal?['王様のお願い']:[]),...(g.individual?['個性の追加点']:[]),...(g.lake?['決算ボーナス','公園の追加点']:[]),...(g.realm?['使い魔の育成','魔法陣','魔法の習得','大魔法']:[])].map((s,i)=>'<tr><td>'+s+'</td>'+g.p.map(q=>'<td>'+parts(q)[i]+'</td>').join('')+'</tr>').join('')
  const winner=a===b?'引き分け！':playerName(a>b?0:1)+'の勝ち！'
  dialog(final?(limit()===16?'二年間の決算':'一年の決算'):'今の得点','<small>'+(g.timedLate?'途中から ':'')+duration(elapsed())+'　目標　'+goalProgress()+'　多い方に4点（同数なら両方0点）</small><table><thead><tr><th>内訳</th><th>'+playerName(0)+'</th><th>'+playerName(1)+'</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><th>合計</th><th>'+a+'</th><th>'+b+'</th></tr></tfoot></table>'+
- (final?'<div class="prizes">'+prizeCards()+btn('称号図鑑',()=>collection())+(g.saveError?'<p>保存容量が足りず、アルバムに保存できませんでした。</p>':'')+'</div>'+btn('結果を見る',()=>reveal(rowCount),'skip')+(g.frames?.length?btn('振り返り',()=>review(matchEntry()),'gold')+btn('記念画像',()=>postcard(matchEntry())):'')+undoButton()+btn('もう一度遊ぶ',reset,'gold')+btn('街を見る',()=>board.querySelector('.overlay').remove())+btn('戦績',album):''),!final)
+ (g.lake?'<small>決算ボーナス（最高の1つ）　'+g.p.map((q,t)=>colors[t]+'　'+lakeBonus(q)[0]).join(' ／ ')+'　'+(final?'':'※現時点の見込み')+'</small>':'')+(final?'<div class="prizes">'+prizeCards()+btn('称号図鑑',()=>collection())+(g.saveError?'<p>保存容量が足りず、アルバムに保存できませんでした。</p>':'')+'</div>'+btn('結果を見る',()=>reveal(rowCount),'skip')+(g.frames?.length?btn('振り返り',()=>review(matchEntry()),'gold')+btn('記念画像',()=>postcard(matchEntry())):'')+undoButton()+btn('もう一度遊ぶ',reset,'gold')+btn('街を見る',()=>board.querySelector('.overlay').remove())+btn('戦績',album):''),!final)
  if(!final)return
  const table=board.querySelector('table'),panel=table.closest('.panel')
  let finished=false
@@ -1703,7 +1766,7 @@ function historyBox(){
  const h='第'+e.round+'周　'+duration(e.at)+'　'
  if(e.kind==='roll')return btn(h+'収穫　'+(g.magic?'個人の出目':e.dice.map(pip).join(' '))+'　内訳を見る',()=>showHarvest(e),'entry')
  if(e.kind==='meal')return '<p>'+h+'食事　'+escapeText(e.food)+'</p>'
- return '<p>'+h+playerName(e.t)+' ／ '+(jobs[e.job]?.[0]||(e.job===-2?'川の交易':'拾う'))+'　'+escapeText(e.label)+'<small>'+e.diff.map((d,t)=>d.some(Boolean)?playerName(t)+'　'+deltaText(d):'').filter(Boolean).join('　／　')+'</small></p>'
+ return '<p>'+h+playerName(e.t)+' ／ '+(jobs[e.job]?.[0]||(e.job===-4?'交易船':e.job===-2?'川の交易':'拾う'))+'　'+escapeText(e.label)+'<small>'+e.diff.map((d,t)=>d.some(Boolean)?playerName(t)+'　'+deltaText(d):'').filter(Boolean).join('　／　')+'</small></p>'
  }).join('')
  const earlier=(g.older||g.history).map(x=>'<p>'+escapeText(plain(x))+'</p>').join('')
  dialog('行動の記録',btn('戦績とアルバム',album)+btn('名前と音',settings)+'<div class="journal">'+((list+earlier)||'まだ行動はありません。')+'</div>')
@@ -1722,7 +1785,7 @@ function inspect(t,k){
 }
 function rules(i=0,filter=0){
  const tabs=['基本','仕事場','建物','季節・食事','得点','用語']
- const live=onBoard,hasHomes=!live||g.housing,tradeMode=live&&g.trade
+ const lake=!onBoard||g.lake,live=onBoard,hasHomes=!live||g.housing,tradeMode=live&&g.trade
  const tab=(label,j)=>btn(label,()=>rules(j),i===j?'gold':'',true,'aria-pressed="'+(i===j)+'"')
  const table=(head,rows,cls='')=>'<div class="bookScroll" tabindex="0"><table class="rgTable '+cls+'"><thead><tr>'+head.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([k,...cells])=>'<tr><th scope="row">'+k+'</th>'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
  const basic=[
@@ -1768,26 +1831,36 @@ function rules(i=0,filter=0){
  scoreRows.push(['育成','見習いも含めて1匹ごとに1／3／6点。'],['魔法陣',circleText],['習得','魔法カードショップの魔法を3／5／8種類使うと、累計3／8／18点。'],['大魔法','仕事終了時に条件を満たすと一度だけ自動発動。条件は「魔法・手札」→「使い魔」へ。'])
  for(const row of glossary)row[1]=row[1].replaceAll('学校','召喚の門')
  }
+ if(lake){
+ basic.splice(4,basic.length-4,['先手',lakeOrder],['準備','両街とも木3・石2・麦3・金2。'+lakeHousing],['1年戦','8周・15区画。住宅は木1、学校は麦1・金1。'],['2年戦','16周。住宅は木2・石1、学校は麦2・金2。9周目に20区画に拡大。'],['建設',lakeNumbers],['交易船',lakeTrade],['決算',lakeScoring+' 2年戦は別に公園1軒＋4点。'])
+ jobRows[3][1]='初周2人／以降1人'
+ jobRows[7][2]='石1・金2で1軒を強化。家も可、住宅は不可。'
+ jobRows[4][2]='共有在庫から1軒建設。'+lakeNumbers
+ jobRows.push(['交易船','1人',lakeTrade])
+ glossary[1][1]=lakeNumbers
+ scoreRows[4][1]='お祭り・教会・お城・大聖堂・交易船・風車で得た点。'
+ scoreRows.splice(-1,1,['決算ボーナス',lakeScoring],['公園','2年戦だけ1軒＋4点。家の隣なら通常の＋2点も加算。'])
+ }
  let body='',intro=''
  if(i===0)body=table(['項目','遊び方'],basic,'basicBook')
  if(i===1)body=table(['仕事場','定員','できること'],jobRows,'jobBook')
  if(i===2){
- const filters=['すべて','通常','特別']
- const ids=types.map((_,k)=>k).filter(k=>(k<housingId||k===housingId&&hasHomes||k>housingId&&live&&g.magic))
+ const filters=lake?[]:['すべて','通常','特別']
+ const ids=types.map((_,k)=>k).filter(k=>lake?k<15||k===housingId:(k<housingId||k===housingId&&hasHomes||k>housingId&&live&&g.magic))
  const special=id=>id>=15&&id<housingId
  const buildingRows=ids.filter(id=>!filter||special(id)===(filter===2)).map(id=>{
  const [name,,v]=types[id]
- const fee=id===0?'最初から':!live&&id===housingId?'1年　木1<br>2年　木2・石1':resource(baseCost(id))
- const text=!live&&id===16?'金1。次の周から出目1個を±1。1年戦は毎周1回、2年戦は各年1回。':effectText(id)
- const limitNote=id===housingId?(live?'街に'+homeLimit()+'軒まで':'1年戦は1軒、2年戦は2軒まで'):[11,13,16,17,19].includes(id)?'街に1軒まで':''
+ const fee=id===0?'最初から':!live&&id===9?'1年 木1石4金1<br>2年 木1石2金1':!live&&id===housingId?'1年　木1<br>2年　木2・石1':resource(baseCost(id))
+ const text=lake?lakeEffect(id,live?g.years:0):!live&&id===16?'金1。次の周から出目1個を±1。1年戦は毎周1回、2年戦は各年1回。':effectText(id)
+ const limitNote=lake&&[11,13,housingId].includes(id)?'街に1軒まで':id===housingId?(live?'街に'+homeLimit()+'軒まで':'1年戦は1軒、2年戦は2軒まで'):[11,13,16,17,19].includes(id)?'街に1軒まで':''
  return ['<div class="bookName">'+art(id)+'<div>'+name+(special(id)?'<small>'+(live&&g.special?.includes(id)?'今回登場':'特別')+'</small>':'')+'</div></div>',fee,v+'点',text+(limitNote?'<small>'+limitNote+'</small>':'')]
  })
- intro='<div class="bookFilters">'+filters.map((s,j)=>btn(s,()=>rules(2,j),filter===j?'gold':'',true,'aria-pressed="'+(filter===j)+'"')).join('')+'<span>特別な建物は毎回6種から3種。費用は割引前です。</span></div>'
+ intro='<div class="bookFilters">'+filters.map((s,j)=>btn(s,()=>rules(2,j),filter===j?'gold':'',true,'aria-pressed="'+(filter===j)+'"')).join('')+'<span>'+(lake?'建物は共通在庫。春と大工小屋で木を各1個割引。':'特別な建物は毎回6種から3種。費用は割引前です。')+'</span></div>'
  body=table(['建物','基本費用','点数','効果'],buildingRows,'buildingBook')
  }
  if(i===3){
  const two=!live||limit()===16
- const people=Array.from({length:(live?maxWorkers():5)-1},(_,i)=>i+2)
+ const people=Array.from({length:(live?maxWorkers():4)-1},(_,i)=>i+2)
  body=table(['季節','周','効果'],(live?realmSeasons():seasons).map(([s,e],j)=>[s,(2*j+1)+'〜'+(2*j+2)+(two?' ／ '+(2*j+9)+'〜'+(2*j+10):''),e]),'seasonBook')+
  '<h3>毎周の食事に必要な麦</h3>'+table(['働き手',...people.map(n=>n+'人')],[['春〜秋',...people.map(n=>(n-2)+'個')],['冬',...people.map(n=>(n-1)+'個')]],'foodBook')+'<p>必要な麦は人数から2を引いた数。冬はさらに1個必要です。</p>'
  }
