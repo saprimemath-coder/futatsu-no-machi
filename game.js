@@ -1063,13 +1063,13 @@ function reset(years=2,workers=2,exp=false,royal=false,individual=false){
  const choice=previous?.querySelector('select').value||'random'
  const change=(a,b)=>reset(a,b,exp,royal,individual)
  const option=(label,n,v,action)=>btn(label,action,n===v?'gold':'',true,'aria-pressed="'+(n===v)+'"')
- dialog('対戦の設定','<div class="options setup">'+option('通常版',true,!exp&&!extra,()=>reset(years,workers))+btn('通常版を1周練習',startTownLesson)+btn('✦ 魔法の王国　2年限定',magicStart,'arcane')+'<small>通常版の追加ルールは組み合わせ自由</small>'+
+ dialog('対戦の設定','<div class="options setup">'+option('通常版',true,!exp&&!extra,()=>reset(years,workers))+btn('✦ 魔法の王国　2年限定',magicStart,'arcane')+'<small>通常版の追加ルールは組み合わせ自由</small>'+
  '<div class="modules">'+[
  ['川の交易','季節の注文に配達して得点',exp,()=>reset(years,workers,!exp,royal,individual)],
  ['王様のお願い','3枚の依頼を早い者勝ちで達成',royal,()=>reset(years,workers,exp,!royal,individual)],
  ['街の個性','各自3つから能力を1つ選択',individual,()=>reset(years,workers,exp,royal,!individual)]
  ].map(([name,text,on,click])=>option((on?'✓ ':'')+name+'<small>'+text+'</small>',true,on,click)).join('')+'</div>'+
- btn('拡張版の遊び方',expansionGuide)+'<h3>何年遊ぶ？</h3>'+
+ btn('通常版を1周練習',startTownLesson)+btn('拡張版の遊び方',expansionGuide)+'<h3>何年遊ぶ？</h3>'+
  option('1年　8周',1,years,()=>change(1,workers))+option('2年　16周',2,years,()=>change(2,workers))+
  '<p>'+(years===2?'9周目から5区画追加。街を育てたまま、もう一度春から。':'15区画の街で、春から冬までひと巡り。')+'</p><h3>最初の働き手</h3>'+
  (years===1?'<b>2人　最大3人</b>':option('2人　最大4人',2,workers,()=>change(years,2))+option('3人　最大5人',3,workers,()=>change(years,3)))+
