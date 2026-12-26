@@ -420,9 +420,31 @@ function updateShop(){
  paths.forEach((a,i)=>{if(!w.keys.includes(i)&&a[1](q))w.keys.push(i)})
  }
 }
+function unlockGuide(i=0){
+ const keys=p.wiz.keys||[],lv=levels(p)
+ const info=[
+ ['建築','初期の家を除いて8軒建てる',builtCount(p),8,'軒'],
+ ['使い魔','見習いも含めて2匹をLv.3にする',p.pets.filter(f=>petLevel(f)===3).length,2,'匹'],
+ ['魔法','初期カードを含めて6種類使う',p.seen.length,6,'種類'],
+ ['魔法陣','1〜6の建物を各1軒そろえる',lv.filter(Boolean).length,6,'種類'],
+ ['錬金術','金を30以上持つ',p.r[3],30,'金']]
+ const rows=info.map(([name,goal,n,target,unit],j)=>{
+ const open=keys.includes(j),left=Math.max(0,target-n)
+ const hint=j===3?'不足 '+digits.filter(x=>!lv[x-1]).join('・'):j===4?'あと金'+left:'あと'+left+unit
+ const label=(j===4?'金 ':'')+n+' / '+target+(j===4?'':unit)
+ return btn('<span><b>'+name+'</b><em>'+(open?'✓ 解放済み':hint)+'</em></span><span>'+goal+'<b>'+label+'</b></span><i><u style="width:'+Math.min(100,100*n/target)+'%"></u></i><span>'+paths[j].slice(2).map(x=>spells[x][0]).join(' ・ ')+'</span>',()=>unlockGuide(j),'unlockRow'+(j===i?' selected':'')+(open?' opened':''))
+ }).join('')
+ const detail=paths[i].slice(2).map(x=>{
+ const [name,c,d]=spells[x]
+ return '<div class="unlockSpell"><b>'+name+'</b><strong>魔力 '+c+'</strong><div>'+d+'</div></div>'
+ }).join('')
+ dialog(playerName(g.turn)+'　上級魔法　'+keys.length+' / 5 系統',
+ '<style>.unlockGrid{display:grid;grid-template-columns:1.2fr 1fr;gap:1.1cqw;text-align:left;font-size:1.35cqw;line-height:1.45;color:#492f50}.panel .unlockRow{display:block;width:100%;margin:0 0 .55cqw;padding:.52cqw 1cqw;font-size:1.25cqw;line-height:1.4;border:1px solid #c6a779;background:#fffbef;color:#492f50;box-shadow:none}.unlockRow span{display:flex;align-items:center;justify-content:space-between}.unlockRow span:first-child{font-size:1.6cqw}.unlockRow em{font:inherit;font-size:1.25cqw;color:#8e4814}.unlockRow i,.unlockRow u{display:block;border-radius:1em;background:#e1d6c9;height:.44cqw;margin:.3cqw 0}.unlockRow u{background:#8753a5}.panel .unlockRow.selected{background:#f4e9ff;box-shadow:inset 0 0 0 .2cqw #77438b;border-color:#77438b}.unlockRow.opened u{background:#267363}.unlockRow.opened em{color:#166255}.unlockDetail{background:#422b50;color:#fff3d6;border-radius:1cqw;padding:1.1cqw}.unlockSpell{display:block;position:static;width:auto;height:auto;aspect-ratio:auto;background:#fff8ea;color:#44254d;border-radius:.6cqw;margin:.7cqw 0;padding:1cqw}.unlockSpell b{font-size:1.56cqw}.unlockSpell strong{float:right;color:#86441f}.unlockSpell div{margin-top:.45cqw}</style>'+
+ '<div class="unlockGrid"><div>'+rows+'</div><div class="unlockDetail"><b>'+info[i][0]+'の上級魔法</b>　'+(keys.includes(i)?'解放済み':'未解放')+detail+'魔力は割引前の価格です。<br>一度解放すると、条件を下回っても購入できます。</div></div>'+btn('ショップに戻る',()=>magicMenu(1),'gold'),false)
+}
 function expanded(cards){
  const keys=p.wiz.keys||[]
- return '<b>今周限定　・　毎周入れ替え</b>'+cards(g.limited,true)+'<b>上級魔法　・　一度開けばずっと購入可</b><small>'+paths.map(([s],i)=>(keys.includes(i)?'✓ ':'◇ ')+s).join('　')+'</small>'+cards(keys.flatMap(i=>paths[i].slice(2)),true)+'<b>常設　・　2人共通</b>'
+ return btn('上級魔法　解放条件と進み具合　'+keys.length+'/5',()=>unlockGuide(Math.max(0,paths.findIndex((_,i)=>!keys.includes(i)))),'arcane')+'<br><b>今周限定　・　毎周入れ替え</b>'+cards(g.limited,true)+'<b>上級魔法　・　一度開けばずっと購入可</b><small>'+paths.map(([s],i)=>(keys.includes(i)?'✓ ':'◇ ')+s).join('　')+'</small>'+cards(keys.flatMap(i=>paths[i].slice(2)),true)+'<b>常設　・　2人共通</b>'
 }
 const digits=[1,2,3,4,5,6]
 const levels=q=>digits.map(n=>q.city.filter(b=>b?.n===n).length)
