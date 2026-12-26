@@ -392,7 +392,7 @@ const spells=[
  ['熟練大工',3,'次の建設の木・石を各1引く'],['巨人',5,'今周の建設費半額（端数切上げ）'],['双子の職人',6,'建設時に働き手を1人戻す'],['賢者',5,'1軒を無料で強化'],['引っ越し屋',2,'建物2軒の位置を交換'],
  ['鍛冶屋',3,'数字の面を1つ無料変更'],['占星術師',5,'次周の3個目を好きな数字に'],['魔法使い',4,'建物1軒を発動'],['雷の精霊',4,'追加で1個振る。星・炎は最多の目'],['宝石職人',3,'次の特殊面が魔力3引き'],
  ['学者',3,'2枚引き、使用枠＋1'],['大図書館',3,'3枚引く'],['暖炉',2,'手札を2枚まで永久に除外'],['召喚士',4,'捨て札から1枚手札に戻す'],['時の魔術師',6,'直前のカードを再使用'],
- ['ドラゴン',5,'麦5を6点に交換'],['宝石商',4,'金8を6点に交換'],['王宮建築家',4,'建設5軒ごとに1点'],['祝祭の妖精',3,'次のお祭り＋4点'],['守護神',5,'強化済み1軒につき1点'],
+ ['ドラゴン',5,'麦5を6点に交換'],['宝石商',4,'金8を6点に交換'],['王宮建築家',4,'建設5軒ごとに1点'],['祝祭の妖精',3,'今周、次に星の祭壇を使うと＋4点'],['守護神',5,'強化済み1軒につき1点'],
  ['分身',5,'今周だけ働き手＋1'],['妖精',2,'今周の食事が無料'],['賢いフクロウ',2,'山札の上3枚から1枚引く'],['王様',5,'今周、満員の仕事場を1度利用'],['大魔法使い',5,'使用枠＋2']]
 const digits=[1,2,3,4,5,6]
 const levels=q=>digits.map(n=>q.city.filter(b=>b?.n===n).length)
@@ -702,7 +702,7 @@ function spellBook(back,page=0,filter=0,step=0,plainView=false,hits=2){
  if(modern&&page!==3&&!plainView)body=magicStory(back,page,step,hits)
  else if(page===4)body=realmGuide(onBoard&&g.realm?p:null)
  else if(page===3){
- const list=spells.map(([name,c,d],i)=>({name,c,d,k:1+Math.floor(i/5),i})).filter(x=>!filter||x.k===filter)
+ const list=spells.map(([name,c,d],i)=>({name,c,d:!modern&&i===28?d.replace('星の祭壇','お祭り'):d,k:1+Math.floor(i/5),i})).filter(x=>!filter||x.k===filter)
  body='<small>全'+spells.length+'種類　初期は5種類で計8枚。魔法カードショップは対戦ごとに8種類。2人共通で売り切れなし。魔力は購入時だけ必要です。</small><nav>'+groups.map((s,i)=>btn(s,()=>spellBook(back,3,i),i===filter?'gold':'')).join('')+' </nav><div class="spellList">'+list.map(({name,c,d,k,i})=>'<article><b>'+name+'</b><em>'+(k===1?'初期 ×'+(i<3?2:1):'魔力 '+c)+'</em><div>'+d+'</div></article>').join('')+'</div>'
  }else body='<div class="spellList lessons">'+rows[page].map(([title,t],i)=>'<article><b>'+(page===0?(i+1)+'　':'')+title+'</b><div>'+t+'</div></article>').join('')+'</div>'
  dialog('魔法の王国　'+(page===3?'魔法カード一覧':'遊び方　・　2年戦'),'<div class="grimoire codex"><nav>'+nav+'</nav>'+body+'</div>'+(modern&&plainView?btn('絵で見る',()=>spellBook(back,page,0,step)):'')+btn('戻る',back),false)
@@ -713,7 +713,7 @@ function magicMenu(tab=0,msg=''){
  const cards=(ids,buy)=>'<div class="spellcards">'+ids.map((x,i)=>{
  const [name,c,desc]=spells[x],gift=buy&&w.gift&&c<=3,cost=Math.max(0,c-w.school-Number(g.realm&&season()===2))
  const ok=live&&(buy?!atEnd()&&(gift||!w.bought&&w.mana>=cost):w.slots>0&&(x!==24||w.last!=null))
- return btn('<b>'+name+(g.realm&&p.seen.includes(x)?' ✓':'')+'</b><small>'+desc+'</small><strong>'+(buy?gift?'魔法陣で無料':w.bought?'購入済み':'魔力 '+cost:'使う')+'</strong>',()=>{
+ return btn('<b>'+name+(g.realm&&p.seen.includes(x)?' ✓':'')+'</b><small>'+(!g.realm&&x===28?desc.replace('星の祭壇','お祭り'):desc)+'</small><strong>'+(buy?gift?'魔法陣で無料':w.bought?'購入済み':'魔力 '+cost:'使う')+'</strong>',()=>{
  if(!buy)return cast(i)
  if(gift)w.gift=false
  else{w.mana-=cost;w.school=0;w.bought=true}
@@ -1662,7 +1662,7 @@ function album(){
 }
 function scores(){
  const [a,b]=g.p.map(score),final=g.end,rowCount=parts(g.p[0]).length
- const rows=['建物（強化＋1）','家の周り','働き手','金3ごとに1点',g.lake?'お祭り・出目・交易船':g.magic?'お祭り・出目・魔法':g.trade?'お祭り・出目・交易':'お祭りと出目','食事不足','目標',...(g.royal?['王様のお願い']:[]),...(g.individual?['個性の追加点']:[]),...(g.lake?['決算ボーナス','公園の追加点']:[]),...(g.realm?['使い魔の育成','魔法陣','魔法の習得','大魔法']:[])].map((s,i)=>'<tr><td>'+s+'</td>'+g.p.map(q=>'<td>'+parts(q)[i]+'</td>').join('')+'</tr>').join('')
+ const rows=['建物（強化＋1）','家の周り','働き手','金3ごとに1点',g.lake?'お祭り・出目・交易船':g.realm?'星の祭壇・出目・魔法':g.magic?'お祭り・出目・魔法':g.trade?'お祭り・出目・交易':'お祭りと出目','食事不足','目標',...(g.royal?['王様のお願い']:[]),...(g.individual?['個性の追加点']:[]),...(g.lake?['決算ボーナス','公園の追加点']:[]),...(g.realm?['使い魔の育成','魔法陣','魔法の習得','大魔法']:[])].map((s,i)=>'<tr><td>'+s+'</td>'+g.p.map(q=>'<td>'+parts(q)[i]+'</td>').join('')+'</tr>').join('')
  const winner=a===b?'引き分け！':playerName(a>b?0:1)+'の勝ち！'
  dialog(final?(limit()===16?'二年間の決算':'一年の決算'):'今の得点','<small>'+(g.timedLate?'途中から ':'')+duration(elapsed())+'　目標　'+goalProgress()+'　多い方に4点（同数なら両方0点）</small><table><thead><tr><th>内訳</th><th>'+playerName(0)+'</th><th>'+playerName(1)+'</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><th>合計</th><th>'+a+'</th><th>'+b+'</th></tr></tfoot></table>'+
  (g.lake?'<small>決算ボーナス（最高の1つ）　'+g.p.map((q,t)=>colors[t]+'　'+lakeBonus(q)[0]).join(' ／ ')+'　'+(final?'':'※現時点の見込み')+'</small>':'')+(final?'<div class="prizes">'+prizeCards()+btn('称号図鑑',()=>collection())+(g.saveError?'<p>保存容量が足りず、アルバムに保存できませんでした。</p>':'')+'</div>'+btn('結果を見る',()=>reveal(rowCount),'skip')+(g.frames?.length?btn('振り返り',()=>review(matchEntry()),'gold')+btn('記念画像',()=>postcard(matchEntry())):'')+undoButton()+btn('もう一度遊ぶ',reset,'gold')+btn('街を見る',()=>board.querySelector('.overlay').remove())+btn('戦績',album):''),!final)
@@ -1818,7 +1818,7 @@ function historyBox(){
  const h='第'+e.round+'周　'+duration(e.at)+'　'
  if(e.kind==='roll')return btn(h+'収穫　'+(g.magic?'個人の出目':e.dice.map(pip).join(' '))+'　内訳を見る',()=>showHarvest(e),'entry')
  if(e.kind==='meal')return '<p>'+h+'食事　'+escapeText(e.food)+'</p>'
- return '<p>'+h+playerName(e.t)+' ／ '+(jobs[e.job]?.[0]||(e.job===-4?'交易船':e.job===-2?'川の交易':'拾う'))+'　'+escapeText(e.label)+'<small>'+e.diff.map((d,t)=>d.some(Boolean)?playerName(t)+'　'+deltaText(d):'').filter(Boolean).join('　／　')+'</small></p>'
+ return '<p>'+h+playerName(e.t)+' ／ '+((jobs[e.job]&&jobName(e.job))||(e.job===-4?'交易船':e.job===-2?'川の交易':'拾う'))+'　'+escapeText(e.label)+'<small>'+e.diff.map((d,t)=>d.some(Boolean)?playerName(t)+'　'+deltaText(d):'').filter(Boolean).join('　／　')+'</small></p>'
  }).join('')
  const earlier=(g.older||g.history).map(x=>'<p>'+escapeText(plain(x))+'</p>').join('')
  dialog('行動の記録',btn('戦績とアルバム',album)+btn('名前と音',settings)+'<div class="journal">'+((list+earlier)||'まだ行動はありません。')+'</div>')
@@ -1879,6 +1879,7 @@ function rules(i=0,filter=0){
  ['共通目標','相手を上回ると＋4点。同数なら両方0点。'+(live?'今回の目標は「'+goals[g.goal][0]+'」。':'')],
  ['目標の数え方','麦は建物で得た総量、取引は市場を使った回数、出目は街にある数字の種類を比べます。']]
  if(live&&g.realm){
+ scoreRows[4][1]=scoreRows[4][1].replace('お祭り','星の祭壇')
  jobRows.push(['魔法の泉','1匹','魔力＋3。仕事場の一覧から派遣。'])
  scoreRows.push(['育成','見習いも含めて1匹ごとに1／3／6点。'],['魔法陣',circleText],['習得','魔法カードショップの魔法を3／5／8種類使うと、累計3／8／18点。'],['大魔法','仕事終了時に条件を満たすと一度だけ自動発動。条件は「魔法・手札」→「使い魔」へ。'])
  for(const row of glossary)row[1]=row[1].replaceAll('学校','召喚の門')
