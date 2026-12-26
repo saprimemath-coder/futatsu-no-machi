@@ -1147,7 +1147,7 @@ function reset(years=2,workers=2,exp=false,royal=false,individual=false){
  g.townNames=names
  if(goal!=='random')g.goal=Number(goal)
  else if(exp)g.goal=Math.floor(Math.random()*goals.length)
- render();if(extra)expansionPanel();else seasonInfo()}
+ render();if(extra)expansionPanel();else if(lake)lakeIntro(true);else seasonInfo()}
  if(individual)draft(begin);else begin() },'gold'))
 }
 // The guide uses example pieces only. No actions are taken on the live board.
@@ -1305,11 +1305,38 @@ function seasonBar(){
  const s=realmSeasons()[season()]
  return '<div class="seasonbar">'+btn('タイトル',titleScreen)+undoButton()+btn(s?['🌸','🌿','🍁','❄️'][season()]+' '+s.join('　'):'従来ルール　季節なし',seasonInfo)+(g.trade?btn(shipped(p)?'⚓ 配達済':'⚓ 川の交易',trade,'port'):'')+(g.royal||g.individual?btn(g.royal?(g.individual?'お願い・個性':'王様のお願い'):'街の個性',expansionPanel,'crown'):'')+btn('用語・ルール',()=>rules())+btn(musicLabel(),toggleSound,'music')+'<time>'+duration(elapsed())+'</time></div>'
 }
+function lakeIntro(start=false){
+ const first=g.first^seasonalOrder(g.round)
+ const cards=seasons.map(([name,e],i)=>{
+ const n=(year()-1)*8+2*i+1
+ return '<div class="'+(i===season()?'active':'')+'"><span>'+['🌸','🌿','🍁','❄️'][i]+'</span><b>'+name+'　'+n+'〜'+(n+1)+'周</b>'+e+'</div>'
+ }).join('')
+ function differences(){
+ const short=g.years===1
+ const items=[
+ ['先手','緑から交互','抽選後に A → B → B → A'],
+ ['働き手',short?'2 → 3人':'2 → 4人 または 3 → 5人',short?'2 → 3人（同じ）':'3 → 4人'],
+ ['学校','定員1人','第1周だけ2人'],
+ ['働く目','自由','一番少ない目から選択'],
+ ['建物','特別な建物が3種','特別なし・在庫は共有'],
+ ['交易船','なし','毎周1枠・各年初回＋1点'],
+ ['教会の石','3個',short?'4個':'2個'],
+ ...(short?[]:[['川沿いの港','金4','金3・銀行が隣なら金4'],['風車','麦1','畑が隣ならさらに1点']]),
+ ['決算','通常の得点',short?'条件ボーナスの最高1つを加算':'最高1つ ＋ 公園1軒ごとに4点']
+ ]
+ dialog('通常版の変更点　'+g.years+'年戦','<div class="delta06"><table><thead><tr><th>項目</th><th>以前</th><th>今回</th></tr></thead><tbody>'+items.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+btn('戻る',()=>lakeIntro(start),'gold')+btn('得点の詳細',()=>rules(4)),false)
+ }
+ dialog('第'+g.round+'周　<span style="color:'+(first?'#96364b':'#17605a')+'">'+colors[first]+'が先手</span>',
+ '<div class="lakeGoal">共通目標　<b>'+goals[g.goal][0]+'</b>　＋4点</div><div class="lakeCards">'+cards+'</div>'+
+ btn('変更点',differences)+btn('遊び方',help)+btn(start?'対戦を始める':'閉じる',closeGuide,'gold'),false)
+}
+
 function seasonInfo(){
+ if(g.lake)return lakeIntro()
  dialog(labelMode(g)+'　四季の暦',(g.royal||g.individual?btn('今回の拡張',expansionPanel):'')+'<p>目標　'+goals[g.goal][0]+'　＋4点</p>'+(g.trade?'<small>⚓ 川の交易　各季節に1回、働き手1人で配達。先着＋1点。画面下の「川の交易」で注文を確認できます。</small>':'')+(!g.special?'<p>今回は従来ルールです。次の対戦から四季と特別な建物が登場します。</p>':'')+
  realmSeasons().map(([s,e],i)=>'<p class="'+(season()===i?'today':'')+'">'+((year()-1)*8+1+i*2)+'〜'+((year()-1)*8+2+i*2)+'周　'+s+'　'+e+(g.seasonal||g.realm?'　先手 '+(i%2?'赤→緑':'緑→赤'):'')+'</p>').join('')+
- (g.lake?'<p>第1周の先手は'+colors[g.first]+'。'+lakeOrder+'</p><p>'+lakeNumbers+'</p><p>仕事場の交易船は毎周移動。各年初回は無料で＋1点。</p>':g.special?'<small>今回の特別な建物　✦</small>'+g.special.map(id=>btn(art(id)+types[id][0],()=>choose(id))).join(''):'')+
- (g.housing?'<p>'+(g.lake?lakeHousing:g.realm?'赤は石1を追加。住宅を建てたら召喚の門へ。':housingRule())+'</p>':'')+'<p>「設定」で名前を登録できます。対戦結果はこのブラウザに保存します。</p>'+btn('設定',settings)+btn('戦績とアルバム',album)+btn('遊び方',help))
+ (g.special?'<small>今回の特別な建物　✦</small>'+g.special.map(id=>btn(art(id)+types[id][0],()=>choose(id))).join(''):'')+
+ (g.housing?'<p>'+(g.realm?'赤は石1を追加。住宅を建てたら召喚の門へ。':housingRule())+'</p>':'')+'<p>「設定」で名前を登録できます。対戦結果はこのブラウザに保存します。</p>'+btn('設定',settings)+btn('戦績とアルバム',album)+btn('遊び方',help))
 }
 const badges=[
  ['農業大国','麦の累計獲得数が多い',q=>stats(q).wheat,'麦','個'],
