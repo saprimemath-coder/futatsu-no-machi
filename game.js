@@ -83,6 +83,7 @@ function effectText(id){
  return original
 }
 const adjacent=(k,j)=>Math.abs(k%5-j%5)+Math.abs(Math.floor(k/5)-Math.floor(j/5))===1
+const connected=(city,k,j)=>k!==j&&((Math.max(k,j)<city.length-city.length%5&&adjacent(k,j))||(city[k]?.link&&city[j]?.link))
 const combos=[[3,4,'麦',1],[2,8,'石',1],[5,6,'金',2],[0,10,'点',2],[0,8,'点',-1]]
 function connections(cities){
  const edges=[]
@@ -91,9 +92,9 @@ function connections(cities){
  for(const [target,source,label,value] of combos){
  if(b.id!==target)continue
  city.forEach((other,j)=>{
- if(!adjacent(k,j))return
+ if(!connected(city,k,j))return
  const bridge=other?.id===18&&j%5===riverCol(t)
- const st=bridge?1-t:t,sk=bridge?city.length-1-j:j
+ const st=bridge?1-t:t,sk=bridge?city.length-city.length%5-1-j:j
  if(cities[st][sk]?.id===source)edges.push({t,k,st,sk,via:bridge?j:null,label,value})
  })
  }
@@ -150,9 +151,9 @@ function linkEffects(t,built,active){
 function near(q,k,id){
  const t=g.p.indexOf(q)
  return q.city.reduce((sum,b,j)=>{
- if(!adjacent(k,j))return sum
+ if(!connected(q.city,k,j))return sum
  if(b?.id===id)return sum+1
- if(b?.id===18&&j%5===riverCol(t)&&id!==undefined&&g.p[1-t].city[q.city.length-1-j]?.id===id)return sum+1
+ if(b?.id===18&&j%5===riverCol(t)&&id!==undefined&&g.p[1-t].city[q.city.length-q.city.length%5-1-j]?.id===id)return sum+1
  return sum
  },0)
 }
@@ -394,6 +395,35 @@ const spells=[
  ['学者',3,'2枚引き、使用枠＋1'],['大図書館',3,'3枚引く'],['暖炉',2,'手札を2枚まで永久に除外'],['召喚士',4,'捨て札から1枚手札に戻す'],['時の魔術師',6,'直前のカードを再使用'],
  ['竜の祝福',5,'麦5を6点に交換'],['宝石商',4,'金8を6点に交換'],['王宮建築家',4,'建設5軒ごとに1点'],['祝祭の妖精',3,'今周、次に星の祭壇を使うと＋4点'],['守護神',5,'強化済み1軒につき1点'],
  ['分身',5,'今周だけ働き手＋1'],['妖精',2,'今周の食事が無料'],['賢いフクロウ',2,'山札の上3枚から1枚引く'],['王様',5,'今周、満員の仕事場を1度利用'],['大魔法使い',5,'使用枠＋2']]
+spells.push(
+ ['大好物',3,'1匹の経験＋2'],['変身の薬',4,'召喚した仲間の種類を変更。経験は維持'],['動物使い',4,'今周、召喚した仲間はどこでも得意効果'],['伝説の飼育員',5,'Lv.3の使い魔1匹につき2点'],['目覚めの笛',5,'仕事済みの見習い1匹を戻す'],
+ ['幸運のコイン',3,'次周、宣言した数字が出れば金8'],['鏡の魔法',4,'次周、2個目を1個目と同じ面に'],['虹のかけら',4,'次周、3面が全部違えば5点'],['ゾロ目の祝福',4,'次周、同じ面が2つ以上で6点'],['運命の交換',3,'建物2軒の数字を交換'],
+ ['浮遊する島',5,'空き地を1つ追加。各街1回・隣接なし'],['魔法の橋',3,'離れた2軒を連結。橋は各街1本まで'],['小さな王国',4,'空き地3つごとに1点'],['古代の設計図',4,'今周の次の建設で同じ建物を通常費用でもう1軒。住宅を除く'],['再建の魔法',2,'家・住宅以外の1軒を解体し基本費用を回収'],
+ ['魔法のしおり',2,'手札を2枚まで次周に予約'],['秘密の書庫',4,'山札から選んで1枚引く'],['禁断の契約',3,'使用枠＋3、次周は枠−1'],['見習いの卒業',3,'手札の初期カード1枚を除外し魔力＋2'],['複製の魔法',5,'手札1枚のコピーを捨て札へ'],
+ ['眠れる財宝',3,'3周後に金8'],['流れ星',2,'通常販売の魔法をランダムで1枚、次周へ'],['四季の精霊',3,'春は木3、夏は麦3、秋は金3、冬は3点'],['月の満ち欠け',4,'奇数周は魔力3、偶数周は3点'],['賢者の石',5,'木・石・麦を各2払って6点'])
+const paths=[
+ ['建築8軒',q=>builtCount(q)>=8,45,48],
+ ['Lv.3が2匹',q=>q.pets.filter(f=>petLevel(f)===3).length>=2,38,39],
+ ['初期込み6種使用',q=>q.seen.length>=6,51,52,54],
+ ['1〜6各1軒',q=>levels(q).every(Boolean),41],
+ ['金30',q=>q.r[3]>=30,55,59]]
+const regular=()=>shuffleIds(55).map(i=>i+5).filter(x=>!paths.some(a=>a.slice(2).includes(x)))
+function updateShop(){
+ if(!g.realm||lessonRun||g.end)return
+ if(g.shopRound!==g.round){
+ let pool=regular().filter(x=>!g.market.includes(x)&&!g.limited?.includes(x))
+ const first=pool.find(x=>x>=35)
+ g.limited=[first,pool.find(x=>x!==first)];g.shopRound=g.round
+ }
+ for(const q of g.p){
+ const w=q.wiz;w.keys??=[]
+ paths.forEach((a,i)=>{if(!w.keys.includes(i)&&a[1](q))w.keys.push(i)})
+ }
+}
+function expanded(cards){
+ const keys=p.wiz.keys||[]
+ return '<b>今周限定　・　毎周入れ替え</b>'+cards(g.limited,true)+'<b>上級魔法　・　一度開けばずっと購入可</b><small>'+paths.map(([s],i)=>(keys.includes(i)?'✓ ':'◇ ')+s).join('　')+'</small>'+cards(keys.flatMap(i=>paths[i].slice(2)),true)+'<b>常設　・　2人共通</b>'
+}
 const digits=[1,2,3,4,5,6]
 const levels=q=>digits.map(n=>q.city.filter(b=>b?.n===n).length)
 const faceName=x=>x<=6?pip(x):x===7?'星':x<=12?'虹'+(x-7)+'・'+(x-6):x<=18?'宝石'+(x-12):['金貨','王冠','炎'][x-19]
@@ -415,16 +445,16 @@ const petName=f=>f.id<0?'見習い'+(-f.id):companions[f.id][0]+companions[f.id]
 const petScore=q=>q.pets.reduce((s,f)=>s+[0,1,3,6][petLevel(f)],0)
 const learned=q=>q.seen.filter(i=>i>=5).length
 const studyScore=q=>learned(q)>=8?18:learned(q)>=5?8:learned(q)>=3?3:0
-const runeScore=q=>[0,5,20,50][Math.min(3,...levels(q))]
+const runeScore=q=>[0,5,15,32][Math.min(3,...levels(q))]
 const wonders=[
  ['天空都市',15,'強化した建物5軒',q=>q.city.filter(b=>b?.up).length>=5],
  ['百獣の王',25,'4匹のうち召喚した2匹がLv.3',q=>q.people===4&&q.pets.filter(f=>f.id>=0&&petLevel(f)===3).length===2],
- ['禁断の魔導書',15,'初期を含む魔法8種類を使用',q=>q.seen.length>=8],
+ ['禁断の魔導書',15,'初期を含む魔法10種類を使用',q=>q.seen.length>=10],
  ['星の覚醒',20,'数字1〜6の建物を各2軒',q=>Math.min(...levels(q))>=2],
  ['黄金の錬金術',15,'金30を所持',q=>q.r[3]>=30]]
 const realmParts=q=>[petScore(q),runeScore(q),studyScore(q),wonders[q.great]?.[1]||0]
 function startRealm(){
- setupMagic();g.realm=true;g.p[0].r=[3,2,3,2];g.p[1].r[1]++
+ g.realm=true;setupMagic();g.p[0].r=[3,2,3,2];g.p[1].r[1]++
  for(const q of g.p)Object.assign(q,{pets:[-1,-2].map(id=>({id,x:0})),seen:[],great:-1})
 }
 function nextPet(j){
@@ -440,7 +470,7 @@ function sendPet(f,j){
  const level=petLevel(f),v=level===1?1:2
  let note=''
  if(f.id===2&&j===7&&level===3){p.vp++;note='強化＋1点'}
- if(companions[f.id]?.[2]===j){
+ if(companions[f.id]?.[2]===j||p.wiz?.wild&&f.id>=0){
  switch(f.id){
  case 0:p.wiz.mana+=v;note='魔力＋'+v;break
  case 1:p.wiz.extra+=v;note='次の手札＋'+v;break
@@ -469,7 +499,7 @@ function gate(){
  return btn('<b>'+familiarPicture(id)+n+'</b><small>'+place+'<br>'+bonus+'</small><strong>'+(owned?'仲間です':'召喚する')+'</strong>',()=>finishJob(3,n+'を召喚',cost,()=>{p.people++;p.pets.push({id,x:0,used:true})}),'spell',!owned&&room&&can(cost))
  }).join('')+'</div></div>'+(!room&&p.people<4?btn('住宅を見る',()=>choose(housingId)):'')+btn('仕事場に戻る',workList))
 }
-const circleText='1〜6を各1軒で5点、各2軒でさらに15点、各3軒でさらに30点。合計最大50点。'
+const circleText='1〜6を各1軒で5点、各2軒でさらに10点、各3軒でさらに17点。合計最大32点。'
 function realmGuide(q){
  const roster=q?q.pets.map(f=>'<article>'+portrait(f)+progressPet(f)+'<b>'+petName(f)+'　Lv.'+petLevel(f)+'</b><em>'+(f.used?'仕事済み':'待機')+'</em><div>'+(f.id<0?'どの仕事にも行けます':companions[f.id].slice(3).join('　'))+'　'+(f.x>=6?'成長完了':'次まであと'+((f.x>=3?6:3)-f.x)+'回')+'</div></article>').join(''):''
  const awards=wonders.map(([name,pts,goal],i)=>'<div>'+(q?.great===i?'★ ':'')+name+'　'+pts+'点　'+goal+'</div>').join('')
@@ -482,7 +512,7 @@ function realmGuide(q){
 
 function setupMagic(){
  g.magic=true
- const pool=shuffleIds(30).map(i=>i+5)
+ const pool=g.realm&&!lessonRun?regular():shuffleIds(30).map(i=>i+5)
  g.market=[pool.find(i=>spells[i][1]<=3)]
  g.market.push(...pool.filter(i=>!g.market.includes(i)).slice(0,7))
  for(const q of g.p)q.wiz={mana:0,faces:digits.slice(0,3).map(()=>digits.slice()),deck:[],bin:[0,0,1,1,2,2,3,4],hand:[],ready:[],level:0,extra:0,discount:0,school:0,gem:0}
@@ -505,6 +535,15 @@ function beginMagic(){
  Object.assign(w,{slots:level===6?3:2,last:null,bought:false,changed:false,free:false,half:false,king:false,twin:false,festival:false,discount:0,echo:Math.min(...counts)>=2})
  drawMagic(w,5+Number(level>=5)+w.extra-w.hand.length);w.extra=0
  const raw=w.faces.map((f,i)=>i===2&&w.next?w.next:f[Math.floor(Math.random()*6)])
+ if(w.mirror)raw[1]=raw[0]
+ const distinct=new Set(raw).size
+ if(w.rainbow&&distinct===3)q.vp+=5
+ if(w.doubleFace&&distinct<3)q.vp+=6
+ if(w.coin&&raw.includes(w.coin)){q.r[3]+=8;stats(q).gold+=8}
+ const gold=(w.chests||[]).filter(n=>n===g.round).length*8
+ q.r[3]+=gold;stats(q).gold+=gold
+ w.slots=Math.max(0,w.slots-(w.debt||0))
+ Object.assign(w,{debt:0,mirror:false,rainbow:false,doubleFace:false,coin:0,wild:false,blueprint:false,casts:0})
  w.next=null;g.raw.push(raw)
  return raw.slice()
  })
@@ -532,7 +571,7 @@ function magicRefresh(tab=0,msg=''){
  const diff=[...p.r,p.wiz.mana,p.vp].map((n,i)=>n===magicBefore[i]?'':'<span class="gain">'+['木','石','麦','金','魔力','点'][i]+' '+magicBefore[i]+' → <b>'+n+'（'+(n>magicBefore[i]?'+':'')+(n-magicBefore[i])+'）</b></span>').join('')
  magicBefore=null;if(diff)msg=diff+' '+msg
  }
- delete g.undo;g.log='';render();magicMenu(tab,msg)
+ if(g.realm)p.wiz.slots=Math.min(p.wiz.slots??0,Math.max(0,8-(p.wiz.casts||0)));delete g.undo;g.log='';render();magicMenu(tab,msg)
 }
 function extraProduce(n,k){
  const ds=g.personal[g.turn],d={},before=values(p)
@@ -548,13 +587,39 @@ function cast(idx,echo=false){
  const consume=()=>{magicBefore=[...p.r,w.mana,p.vp];
  if(echo){w.echo=false;return}
  if(g.realm&&!p.seen.includes(card))p.seen.push(card)
- w.bin.push(w.hand.splice(idx,1)[0]);w.slots--;w.last=id
+ w.bin.push(w.hand.splice(idx,1)[0]);w.slots--;w.last=id;w.casts=(w.casts||0)+1
  }
  function pick(title,options,apply){
  if(!options.length)return fail('対象がありません')
  dialog(title,options.map(([label,value])=>btn(label,()=>{consume();const msg=apply(value);magicRefresh(0,typeof msg==='string'?msg:spells[id][0]+'を使用')})).join('')+'<p>'+btn('戻る',()=>magicMenu())+'</p>',false)
  }
  const tiles=p.city.flatMap((b,k)=>b?.n?[[types[b.id][0]+pip(b.n)+' '+screenRow(g.turn,k)+'段'+(k%5+1)+'列',k]]:[])
+ if(id>=35){
+ if(atEnd()&&[40,41,42,43,50,56].includes(id))return fail('次の周がありません')
+ const pets=p.pets.map(f=>[petName(f)+' Lv.'+petLevel(f),f])
+ const others=w.hand.flatMap((x,i)=>i===idx?[]:[[spells[x][0],i]])
+ const take=i=>w.hand.splice(i>idx?i-1:i,1)[0]
+ const duo=(label,apply)=>dialog(label,tiles.map(([s,k])=>btn(s,()=>pick('相手の建物',tiles.filter(([,j])=>j!==k&&(id!==46||!adjacent(k,j))),j=>apply(p.city[k],p.city[j])))).join('')+btn('戻る',()=>magicMenu()),false)
+ if(id===35)return pick('経験＋2',pets.filter(([,f])=>f.x<6),f=>f.x+=2)
+ if(id===36)return dialog('変身する仲間',pets.filter(([,f])=>f.id>=0).map(([n,f])=>btn(n,()=>pick('変身先',companions.flatMap((a,i)=>p.pets.some(z=>z.id===i)?[]:[[a[0]+a[1],i]]),i=>{f.id=i;f.builds=0;delete p.selectedPet}))).join('')+btn('戻る',()=>magicMenu()),false)
+ if(id===39)return pick('もう一度働く見習い',pets.filter(([,f])=>f.id<0&&f.used),f=>{f.used=false;p.left++})
+ if(id===40)return pick('次周の数字を予想',digits.map(n=>[pip(n),n]),n=>w.coin=n)
+ if(id===44)return duo('数字を交換',(a,b)=>{[a.n,b.n]=[b.n,a.n]})
+ if(id===46)return duo('橋の始点',(a,b)=>{p.city.forEach(z=>{if(z)delete z.link});a.link=b.link=true})
+ if(id===49)return pick('解体して材料を回収',tiles.filter(([,k])=>p.city[k].id!==0),k=>{baseCost(p.city[k].id).forEach((v,i)=>r[i]+=v);p.city[k]=null})
+ if(id===50){
+ const chosen=new Set()
+ if(!others.length)return fail('ほかの手札がありません')
+ function mark(){dialog('持ち越す手札を選ぶ',others.map(([s,i])=>btn(s,()=>{if(chosen.has(i))chosen.delete(i);else if(chosen.size<2)chosen.add(i);mark()},chosen.has(i)?'gold':'')).join('')+btn('予約',()=>{consume();[...chosen].sort((a,b)=>b-a).forEach(i=>w.ready.push(take(i)));magicRefresh()},'gold',chosen.size>0)+btn('戻る',()=>magicMenu()),false)}
+ return mark()
+ }
+ if(id===51)return pick('山札から選ぶ',w.deck.map((x,i)=>[spells[x][0],i]),i=>w.hand.push(w.deck.splice(i,1)[0]))
+ if(id===53)return pick('除外する初期カード',others.filter(([,i])=>w.hand[i]<5),i=>{take(i);w.mana+=2})
+ if(id===54)return pick('複製する手札',others.map(([s,i])=>[s,w.hand[i]]),x=>w.bin.push(x))
+ if(id===45&&p.city.length%5)return fail('島は各街1つまでです')
+ if(id===55&&g.round>13)return fail('決算までに届きません')
+ if(id===59&&r.slice(0,3).some(x=>x<2))return fail('木・石・麦が各2必要です')
+ }
  if(id===13)return pick('強化する建物',tiles.filter(([,k])=>!p.city[k].up),k=>p.city[k].up=true)
  if(id===14){
  if(tiles.length<2)return fail('出目を持つ建物が2軒必要です')
@@ -579,7 +644,7 @@ function cast(idx,echo=false){
  if(id===23)return pick('手札に戻す',w.bin.map((x,i)=>[spells[x][0],i]),i=>w.hand.push(w.bin.splice(i,1)[0]))
  if(id===32)return pick('手札に加える',w.deck.slice(-3).map((x,i,a)=>[spells[x][0],w.deck.length-a.length+i]),i=>w.hand.push(w.deck.splice(i,1)[0]))
  if(id===8&&r[0]<2||id===25&&r[2]<5||id===26&&r[3]<8)return fail('材料が足りません')
- const flags={11:'half',12:'twin',28:'festival',31:'free',33:'king'}
+ const flags={11:'half',12:'twin',28:'festival',31:'free',33:'king',37:'wild',41:'mirror',42:'rainbow',43:'doubleFace',48:'blueprint'}
  if(w[flags[id]])return fail('すでに有効です')
  consume()
  const before=r.slice()
@@ -602,6 +667,15 @@ function cast(idx,echo=false){
  case 29:p.vp+=p.city.filter(b=>b?.up).length;break
  case 30:p.left++;break
  case 34:w.slots+=2;break
+ case 38:p.vp+=2*p.pets.filter(f=>petLevel(f)===3).length;break
+ case 45:p.city.push(null);break
+ case 47:p.vp+=Math.floor(p.city.filter(b=>!b).length/3);break
+ case 52:w.slots+=3;w.debt=(w.debt||0)+1;break
+ case 55:(w.chests??=[]).push(g.round+3);break
+ case 56:w.ready.push(regular()[0]);break
+ case 57:if(season()===3)p.vp+=3;else r[[0,2,3][season()]]+=3;break
+ case 58:if(g.round%2)w.mana+=3;else p.vp+=3;break
+ case 59:for(let i=0;i<3;i++)r[i]-=2;p.vp+=6;break
  }
  record(p,before);magicRefresh(0,spells[id][0]+'を使用')
 }
@@ -658,18 +732,18 @@ function magicStory(back,page,step,hits){
  2:[
  ['数字を集める','6つの数字を街にそろえよう',diagram,'数えるのは建物の右上の数字。最初の家の1も入ります。<br>1〜6が1軒ずつで＋5点。サイコロの面を替えても建物の数字は変わりません。'],
  ['能力を解放','違う数字を増やすたび、次の収穫で判定',seq([roll(1,2,3),'3種類で魔力＋2'],[card(6),'4種類で魔力3以下を1枚無料'],[amount('手札 6枚'),'5種類で毎周1枚多く引く']),'3・4種類のご褒美は初回のみ。6種類そろうと毎周3枚使えます。<br>無料のカードも魔法カードショップで選び、次の手札に加えます。'],
- ['2軒目以降','1〜6をもう一巡すると大きく伸びる',seq([amount('5点'),'各1軒'],[amount('20点'),'各2軒・累計'],[amount('50点'),'各3軒・累計']),'各2軒で次の収穫から毎周、手札画面で1軒を追加発動。<br>大魔法が未発動なら「星の覚醒」の条件も達成。各3軒には18区画必要です。']
+ ['2軒目以降','1〜6をもう一巡すると大きく伸びる',seq([amount('5点'),'各1軒'],[amount('15点'),'各2軒・累計'],[amount('32点'),'各3軒・累計']),'各2軒で次の収穫から毎周、手札画面で1軒を追加発動。<br>大魔法が未発動なら「星の覚醒」の条件も達成。各3軒には18区画必要です。']
  ],
  4:[
  ['召喚','住宅を建てたら、召喚の門へ',seq([tile(21),'建築所で住宅を建てる'],[amount('麦2・金2'),'門に1匹を送る'],[animal(2),'仲間は次の周から働く']),'見習い2匹で始まり、住宅1軒ごとに1匹追加、最大4匹です。<br>門は各街で毎周1回。相手と同じ種類も選べます。食事は召喚した周からです。'],
  ['育成','同じ子を6回送ってLv.3に',seq([animal(4),'Lv.1　農場で麦＋1'],[animal(4),'3回派遣でLv.2　麦＋2'],[animal(4),'6回派遣でLv.3　さらに1点']),'例はウサギ。どの仕事でも派遣回数に入ります。能力は派遣前のレベルで発動。<br>自動で選ばれないときは「仕事場を選ぶ」から名前を押して指定できます。'],
  ['大魔法','一番先に達成した大魔法が発動',seq([pair(2,4),'2匹ともLv.3'],[amount('計4匹'),'見習い2匹も含む'],[amount('＋25点'),'百獣の王']),'各街で一度だけ。仕事の終了時に自動発動し、後から別の大魔法には替えられません。<br>同時に達成した場合の優先順と全5種の条件は「一覧で読む」へ。'],
- ['魔法の習得','買った魔法は手札で使って得点',seq([amount('3点'),'3種類'],[amount('8点'),'5種類・累計'],[amount('18点'),'8種類・累計']),'習得は魔法カードショップのカード限定で、無料入手も対象。使った種類には✓が付きます。<br>大魔法「禁断の魔導書」の8種類には、初期カードも数えます。']
+ ['魔法の習得','買った魔法は手札で使って得点',seq([amount('3点'),'3種類'],[amount('8点'),'5種類・累計'],[amount('18点'),'8種類・累計']),'習得は魔法カードショップのカード限定で、無料入手も対象。使った種類には✓が付きます。<br>大魔法「禁断の魔導書」の10種類には、初期カードも数えます。']
  ],
  5:[
  ['建築','石を集めて、得点の建物を強化',route(2,3,11,'お城などを5軒強化',0),'ドラゴンは建築所、キツネは錬金工房へ。研究所の通常強化は石1・金3です。<br>5軒目を強化する前に金30が貯まると、先に「黄金の錬金術」が発動します。'],
  ['召喚','早く仲間を増やし、育成の回数を確保',route(2,4,21,'住宅2軒と仲間2匹',1),'ドラゴンで建築を続け、ウサギで食事を確保。2匹目も遅くとも第10周までに呼ぶと、残り6周で毎周1回ずつ送れます。祭壇だけに偏らず、建物にも投資しましょう。'],
- ['魔法','手札を回して、違う魔法を使う',route(0,1,19,'初期を含む8種類を使用',2),'黒猫は魔法の泉、フクロウは研究所へ。初期5種類をすべて使えば、魔法カードショップの3種類で大魔法の条件に届きます。学者が並んだら、手札を増やすのに便利です。'],
+ ['魔法','手札を回して、違う魔法を使う',route(0,1,19,'初期を含む10種類を使用',2),'黒猫は魔法の泉、フクロウは研究所へ。初期5種類をすべて使えば、魔法カードショップの5種類で大魔法の条件に届きます。学者が並んだら、手札を増やすのに便利です。'],
  ['魔法陣','足りない数字を選びながら建てる',route(1,3,10,'1〜6を各2軒',3),'キツネで強化費を稼ぎ、フクロウで次の手札を増やします。数字のない住宅は数えません。<br>1年目から安い建物で種類を増やし、2年目は少ない数字を優先しましょう。'],
  ['お金','余った麦を売って金30を目指す',route(4,3,12,'金30を同時に所持',4),'ウサギを農場へ。食事の分を残し、キツネを錬金工房に送って余った麦2個を売ろう。<br>秋は売値が金4に上がり、キツネの得意ボーナスも付きます。発動しても金30は残ります。']
  ]}
@@ -681,7 +755,7 @@ function magicStory(back,page,step,hits){
 function spellBook(back,page=0,filter=0,step=0,plainView=false,hits=2){
  const modern=back===magicStart||!onBoard||g.realm
  const tabs=['1周の流れ','サイコロの面','魔法陣の育て方','カード一覧',...(modern?['使い魔・大魔法','戦略別のコツ']:[])]
- const groups=['すべて','初期','資源','建設','出目','手札','得点','その他']
+ const groups=['すべて','初期','資源','建設','出目','手札','得点','その他',...(modern?['育成','運命','街','魔導','季節']:[])]
  const rows=[
  [['収穫する','共通サイコロはありません。各自の3個を同時に振ります。自分の出目と同じ数字の建物が、出た回数だけ働きます。毎周、魔力も3増えます。'],
  ['手札を使う','手札は5枚。自分の仕事の前に、1周合計2枚まで無料で使えます。例えば、木が1足りないときは「木こり」を使ってから大工へ。'],
@@ -702,12 +776,13 @@ function spellBook(back,page=0,filter=0,step=0,plainView=false,hits=2){
  if(modern&&page!==3&&!plainView)body=magicStory(back,page,step,hits)
  else if(page===4)body=realmGuide(onBoard&&g.realm?p:null)
  else if(page===3){
- const list=spells.map(([name,c,d],i)=>({name,c,d:!modern&&i===28?d.replace('星の祭壇','お祭り'):d,k:1+Math.floor(i/5),i})).filter(x=>!filter||x.k===filter)
- body='<small>全'+spells.length+'種類　初期は5種類で計8枚。魔法カードショップは対戦ごとに8種類。2人共通で売り切れなし。魔力は購入時だけ必要です。</small><nav>'+groups.map((s,i)=>btn(s,()=>spellBook(back,3,i),i===filter?'gold':'')).join('')+' </nav><div class="spellList">'+list.map(({name,c,d,k,i})=>'<article><b>'+name+'</b><em>'+(k===1?'初期 ×'+(i<3?2:1):'魔力 '+c)+'</em><div>'+d+'</div></article>').join('')+'</div>'
+ const list=spells.slice(0,modern?60:35).map(([name,c,d],i)=>({name,c,d:!modern&&i===28?d.replace('星の祭壇','お祭り'):d,k:1+Math.floor(i/5),i})).filter(x=>!filter||x.k===filter)
+ body='<small>全'+(modern?60:35)+'種類　初期5種。'+(modern?'常設8種＋毎周2種。上級は街ごとに解放。使用は最大8枚／周。':'共通8種。')+'売り切れなし。魔力は購入時だけ必要です。</small><nav>'+groups.map((s,i)=>btn(s,()=>spellBook(back,3,i),i===filter?'gold':'')).join('')+' </nav><div class="spellList">'+list.map(({name,c,d,k,i})=>'<article><b>'+name+'</b><em>'+(k===1?'初期 ×'+(i<3?2:1):'魔力 '+c)+'</em><div>'+d+'</div></article>').join('')+'</div>'
  }else body='<div class="spellList lessons">'+rows[page].map(([title,t],i)=>'<article><b>'+(page===0?(i+1)+'　':'')+title+'</b><div>'+t+'</div></article>').join('')+'</div>'
  dialog('魔法の王国　'+(page===3?'魔法カード一覧':'遊び方　・　2年戦'),'<div class="grimoire codex"><nav>'+nav+'</nav>'+body+'</div>'+(modern&&plainView?btn('絵で見る',()=>spellBook(back,page,0,step)):'')+btn('戻る',back),false)
 }
 function magicMenu(tab=0,msg=''){
+ updateShop()
  const w=p.wiz,live=g.dice.length&&!g.end&&!g.pending
  const nav=['手札','魔法カードショップ','サイコロ','魔法陣','遊び方','カード一覧',...(g.realm?['使い魔']:[])].map((s,i)=>btn(s,()=>i===5?spellBook(()=>magicMenu(tab),3):magicMenu(i),tab===i?'gold':'')).join('')
  const cards=(ids,buy)=>'<div class="spellcards">'+ids.map((x,i)=>{
@@ -723,7 +798,7 @@ function magicMenu(tab=0,msg=''){
  const counts=levels(p),u=counts.filter(Boolean).length
  const body=[
  ()=>!g.dice.length||w.slots==null?'<p>収穫後に手札が配られます。</p><p>「街へ戻る」からサイコロを振りましょう。</p>':'<p>あと'+w.slots+'枚使えます　山札 '+w.deck.length+'枚　捨て札 '+w.bin.length+'枚</p>'+cards(w.hand,false)+(w.echo?btn('魔法陣で1軒発動',()=>cast(null,true),'gold',live):'')+'<small>有効　'+(['half','twin','festival','free','king'].flatMap((x,i)=>w[x]?[spells[[11,12,28,31,33][i]][0]]:[]).join('・')||'—')+'</small>',
- ()=>'<p>カードを押すと購入。次の周の手札に入ります。'+(g.realm?' ✓は使用済み。習得 '+learned(p)+'種類（'+studyScore(p)+'点）':'')+'</p>'+cards(g.market,true),
+ ()=>'<p>カードを押すと購入。次の周の手札に入ります。'+(g.realm?' ✓は使用済み。習得 '+learned(p)+'種類（'+studyScore(p)+'点）':'')+'</p>'+(g.realm&&!lessonRun&&!g.end?expanded(cards):'')+cards(g.market,true),
  ()=>w.faces.map((f,i)=>'<p>第'+(i+1)+'個　'+f.map(faceName).join('　')+'</p>').join('')+btn(w.changed?'今周は改造済み':'面を付け替える',()=>forge(),'gold',live&&!w.changed&&!atEnd())+'<small>同じ数字は各3面、合計6面まで。特殊面は各2面まで。次の周から有効。</small>',
  ()=>'<div class="mandala"><svg viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="#f5d394"><circle cx="100" cy="100" r="94"/><circle cx="100" cy="100" r="87"/><path d="M100 13L175 143.5H25Z M100 187L25 56.5H175Z"/>'+digits.map((n,i)=>'<ellipse cx="100" cy="65" rx="24" ry="49" transform="rotate('+i*60+' 100 100)" fill="'+(counts[i]?'#e4a9ff55':'none')+'"/>').join('')+'</g></svg><b>'+u+'/6</b></div><div class="sigil">'+counts.map((n,i)=>'<span class="'+(n?'lit':'')+'">'+pip(i+1)+' '+n+'軒</span>').join('')+'</div><p>現在 '+u+'種類　次の収穫で判定</p><p>初めて3種類で魔力＋2、4種類で魔力3以下のカード1枚無料。<br>5種類で毎周手札6枚、6種類で毎周3枚使えます。<br>全数字2軒ずつで毎周1軒を追加発動。'+(g.realm?circleText:'全数字3軒ずつで決算＋20点。')+'</p>',
  ()=>g.realm?'<div class="storyCover">'+companions.map((_,id)=>familiarPicture(id)).join('')+'</div><p>まずは自分のサイコロ3個を振り、手札を使ってから仕事場へ。<br>住宅を建てたら「召喚の門」で仲間を選べます。</p>'+btn('詳しい遊び方',()=>spellBook(()=>magicMenu(4)),'gold')+btn('使い魔と大魔法',()=>magicMenu(6))+btn('戦略別のコツ',()=>spellBook(()=>magicMenu(4),5),'arcane'):'<div class="quickMagic"><p><b>① 収穫</b>　自分のサイコロ3個で自分の街が働き、魔力＋3。共通の出目はありません。</p><p><b>② 手札</b>　5枚から毎周合計2枚まで無料で使えます。</p><p><b>③ 準備は自由</b>　「魔法カードショップ」でカードを買う、「サイコロ」で面を替える。どちらも魔力を払い、次の周から使えます。働き手は減りません。</p><p><b>④ 仕事</b>　「仕事場へ」で1人送ると相手の番。最後の1人を送る前に③を済ませましょう。全員が働いたら食事の麦は自動で引かれます。</p></div>'+btn('詳しい遊び方',()=>spellBook(()=>magicMenu(4)))+(g.realm?btn('使い魔と大魔法',()=>magicMenu(6),'arcane'):'')
@@ -855,7 +930,7 @@ function completeJob({t,j,label,totals,built,before},id){
  g.personal=null;g.round++;g.turn=g.lake?(g.first^seasonalOrder(g.round)):g.seasonal||g.realm?seasonalOrder(g.round):(g.round-1)%2;g.dice=[];g.used=jobs.map(()=>[])
  if(g.realm)g.p.forEach(q=>{delete q.selectedPet;q.pets.forEach(f=>f.used=false)})
  if(g.magic)g.p.forEach(q=>Object.assign(q.wiz,{free:false,discount:0,half:false,king:false}))
- if(g.round===9){g.p[0].city.push(...Array(5).fill(null));g.p[1].city.unshift(...Array(5).fill(null))}
+ if(g.round===9){g.p[0].city.splice(15,0,...Array(5).fill(null));g.p[1].city.unshift(...Array(5).fill(null))}
  g.p.forEach(q=>q.left=q.people);g.log=food
  }else if(g.p[1-g.turn].left)g.turn=1-g.turn
  render();if(lessonRun)return;showAchievement();moveWorker(t,j,built,before)
@@ -899,14 +974,19 @@ function edges(t){
  const water='<span class="water">川沿い</span>',forest='<span class="woods">森沿い</span>'
  return '<div class="edges">'+(t?water+forest:forest+water)+'</div>'
 }
-function screenRow(t,k,size=g.p[t].city.length){return t?size/5-Math.floor(k/5):1+Math.floor(k/5)}
+function screenRow(t,k,size=g.p[t].city.length){return t?Math.floor(size/5)-Math.floor(k/5):1+Math.floor(k/5)}
 function land(t,pick,animate=false,id=null){
- return '<div class="land '+(g.p[t].city.length>15?'expanded':'')+'">'+g.p[t].city.map((_,slot)=>{
+ return '<div class="land '+(g.p[t].city.length>=20?'expanded':'')+'">'+g.p[t].city.map((_,slot)=>{
+ const row=g.p[t].city
+ if(slot===row.length-1&&row.length%5){
+ const z=row[slot]
+ return btn('浮島 '+(z?types[z.id][0]+(z.n?pip(z.n):''):'空き地'),()=>pick?pick(slot):z?inspect(t,slot):shop(slot),'',pick?!z:z||t===g.turn,'style="grid-column:1/-1;font-size:1cqw;padding:0"')
+ }
  const i=(screenRow(t,slot)-1)*5+slot%5
  const b=g.p[t].city[i]
  const hit=animate&&fx[t]?.[i]
  const hint=!b&&pick?placement(t,i,id):null
- const rows=g.p[t].city.length/5
+ const rows=Math.floor(g.p[t].city.length/5)
  const art=g.magic&&!b?'style="background-size:2000% '+rows*400+'%;--pos:'+((15+slot%5)*100/19)+'% '+((3*rows+Math.floor(slot/5))*100/(4*rows-1))+'%"':pos(b?.id??-1)
  const name=b?types[b.id][0]+(b.id===housingId?'':' '+b.n):'空き地 '+(slot+1)
  const living=b?.id>21?'<span class="runeLabel">'+['塔','鍛冶場','図書館','水晶','学院','竜の巣'][b.id-22]+'</span>':b?.id===4?'<i class="mill"></i>':[0,5,8,14,17].includes(b?.id)?'<i class="smoke"></i>':''
@@ -965,6 +1045,7 @@ function riverArt(){
  </div>`
 }
 function render(animate=false){
+ updateShop()
  onBoard=true;startClock();g.elapsed=elapsed();if(clockStart!=null)clockStart=performance.now()
  fn=[];p=g.p[g.turn]
  if(!lessonRun)try{localStorage.setItem(key,JSON.stringify(g))}catch{}
@@ -1057,9 +1138,15 @@ function number(id,k){
  if(id===housingId)return dialog('住宅　1点',placement(g.turn,k,id).detail+'<p>'+screenRow(g.turn,k)+'段目・左から'+(k%5+1)+'番目　'+goods(price(id))+'</p><p>住める人数 '+capacity(p)+'人 → '+(capacity(p)+1)+'人<br>建設後、学校で増員できます。</p>'+btn('場所を変える',()=>place(id))+btn('建てる',()=>{if(!p.city[k]&&!capped(id))finishJob(4,'住宅を建設',price(id),()=>p.city[k]={id,n:0})},'gold'))
  dialog(types[id][0]+'　働く目を選ぶ',(g.lake?'<p>'+lakeNumbers+'</p>':'')+placement(g.turn,k,id).detail+'<p>'+effectText(id)+'</p><p>次の周から、この数字が出るたびに働きます。<br>今の街で同じ数字を持つ建物の数</p>'+[1,2,3,4,5,6].map(n=>btn(pip(n)+'<small>'+p.city.filter(b=>b?.n===n).length+'軒</small>',()=>confirmBuild(id,k,n),'number',numberAllowed(n))).join('')+'<p>'+btn('場所を変える',()=>place(id))+'</p>')
 }
+function doBuild(id,k,n){
+ const c=price(id),normal=baseCost(id),both=p.r.map((_,i)=>(c[i]||0)+(normal[i]||0))
+ const build=j=>finishJob(4,types[id][0]+(j==null?'':' ×2'),j==null?c:both,()=>{p.city[k]={id,n};if(j!=null)p.city[j]={id,n};if(p.wiz)p.wiz.blueprint=false})
+ if(!p.wiz?.blueprint||[11,13,16,17,19].includes(id)||!can(both)||p.city.filter(b=>!b).length<2)return build()
+ dialog('古代の設計図', '<p>同じ数字でもう1軒　追加費用 '+goods(normal)+'</p>'+p.city.map((b,i)=>b||i===k?'':btn(i===p.city.length-1&&p.city.length%5?'浮島':screenRow(g.turn,i)+'段 '+(i%5+1)+'列',()=>build(i))).join('')+btn('1軒だけ',()=>build()),false)
+}
 function confirmBuild(id,k,n){
  const name=types[id][0]
- dialog(name+'　出目 '+pip(n),placement(g.turn,k,id).detail+'<p>'+screenRow(g.turn,k)+'段目・左から'+(k%5+1)+'番目　'+goods(price(id))+'</p>'+btn('数字を変える',()=>number(id,k))+btn('建てる',()=>{if(!p.city[k]&&!capped(id)&&numberAllowed(n))finishJob(4,name+' '+pip(n)+' を建設',price(id),()=>p.city[k]={id,n})},'gold'))
+ dialog(name+'　出目 '+pip(n),placement(g.turn,k,id).detail+'<p>'+screenRow(g.turn,k)+'段目・左から'+(k%5+1)+'番目　'+goods(price(id))+'</p>'+btn('数字を変える',()=>number(id,k))+btn('建てる',()=>{if(!p.city[k]&&!capped(id)&&numberAllowed(n))(p.wiz?.blueprint?doBuild(id,k,n):finishJob(4,name+' '+pip(n)+' を建設',price(id),()=>p.city[k]={id,n}))},'gold'))
 }
 
 const practiceSteps=[
@@ -1779,6 +1866,9 @@ function titleScreen(){
  (g.end?btn('前回の決算',resume):'')+'</div><div class="submenus">'+btn('遊び方',help)+btn('用語・ルール',()=>rules())+btn('称号図鑑',()=>collection())+btn('戦績・街のアルバム',album)+btn('設定',settings)+'</div></div>'
 }
 function resume(){
+ if(g.realm&&!g.end&&!g.shopRound&&!lessonRun){
+ try{const old=localStorage.getItem(key);if(old&&!localStorage.getItem(key+'-beforeShop'))localStorage.setItem(key+'-beforeShop',old)}catch{}
+ }
  g.started=true;render()
  if(atEnd()&&!g.end&&!g.dice.length)lastRound()
 }
