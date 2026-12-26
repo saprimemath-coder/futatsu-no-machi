@@ -358,4 +358,32 @@ section{position:relative}
 .storage article b,.storage [role=status]{color:#195651}
 .panel .storage article p{font-size:1.55cqw;margin:.55cqw 0;line-height:1.55}
 .storage input[hidden]{display:none}
+button.arcane,.bank button.arcane,.panel button.arcane{background:linear-gradient(135deg,#654071,#372447);color:#fff2cc;border:2px solid #d5ae61;box-shadow:0 .26cqw #392435}
+.panel:has(.grimoire){width:88cqw;background:radial-gradient(ellipse at top,#fff9eb,#efe1cb);border-color:#ae8652}
+.panel:has(.grimoire) h2{color:#4c305f;margin:.35em}
+.grimoire nav{display:flex;justify-content:center}
+.panel .grimoire p{font-size:1.65cqw;margin:.6em;line-height:1.65}
+.grimoire>small{display:block;color:#5a376e;margin:.65cqw}
+.spellcards{display:flex;flex-wrap:wrap;gap:.75cqw;justify-content:center;padding:1cqw;max-height:46cqh;overflow:auto}
+.panel button.spell{width:15cqw;min-height:12cqw;margin:0;padding:1cqw .65cqw .6cqw;background:radial-gradient(ellipse at top,#fffdf3,#f8e4bf);border:.27cqw double #be9256;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:.55cqw;box-shadow:0 .32cqw #785538}
+.spell b{font-size:1.57cqw;color:#553864}
+.panel button.spell small{font-size:1.34cqw;line-height:1.45;white-space:normal}
+.spell strong{display:block;background:#57406e;color:#fff6d9;border-radius:.45cqw;width:100%;font-size:1.3cqw;padding:.35cqw}
+.sigil{display:flex;justify-content:center;gap:.7cqw;background:radial-gradient(circle,#604074,#261d35);padding:2cqw 0;margin-top:1cqw;border:3px double #ba9b5c;border-radius:1cqw}
+.sigil span.lit,.sigil>span{padding:.7cqw;border:1px solid #ad9367;color:#fff6dc;opacity:.5;border-radius:.55cqw}
+.sigil span.lit{opacity:1;box-shadow:0 0 1cqw #efc383;background:#724b87}
+.panel:has(.facelist) .number{width:8.7cqw;font-size:1.65cqw}
+.panel:has(.facelist) small{font-size:1.32cqw}
+.magicDice:has(b:nth-child(5)) b{width:3.9cqw}
+
+.mandala{position:relative;display:grid;place-items:center;margin:.65cqw auto;width:15cqw;aspect-ratio:1;background:radial-gradient(circle,#a963b2,#362042 68%);border-radius:50%;box-shadow:0 0 1cqw #76457e88}
+.mandala svg{width:100%;position:absolute;animation:spinMagic 50s linear infinite}
+.mandala b{z-index:1;background:#372348;color:#fff3c8;border-radius:50%;padding:1cqw}
+@keyframes spinMagic{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.mandala svg{animation:none}}
+.runeLabel{position:absolute;bottom:0;left:0;background:#4f315e;color:#fff4cf;padding:.12cqw .32cqw;font-size:1.18cqw}
+.panel:has(.facelist) .number{background:#fff6da;border:1px solid #b68f54;border-radius:.5cqw}
+.panel .facelist button:disabled{opacity:.6}
+.panel:has(.facelist){width:84cqw}
+.panel:has(.grimoire) .pip{width:2.35cqw}
 </style><main><section></section></main><script src="game.js"></script></html>
