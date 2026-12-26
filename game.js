@@ -681,7 +681,7 @@ function magicMenu(tab=0,msg=''){
 function roll(){
  if(g.dice.length||g.end)return
  g.choosing=true;delete g.undo;if(g.magic){beginMagic();g.resolving=true;save("",g);return resolveMagic()}
- g.dice=Array.from({length:3},()=>1+Math.floor(Math.random()*6))
+ g.dice=lessonRun?.town ? [1,3,5]:Array.from({length:3},()=>1+Math.floor(Math.random()*6))
  g.personal=[g.dice.slice(),g.dice.slice()]
  save('',g);return oracle(0)
 }
@@ -994,10 +994,27 @@ const practiceSteps=[
  ['農場','今度は自動のまま農場へ。待機中の見習い2が働きます。'],
  ['3個もらう','麦を受け取ろう。赤も働き終えると食事は自動です。']
 ]
-function startLesson(){
+const townSteps=[
+ ['サイコロを振る','緑の街を担当します。通常版は2人で同じ3個を使います。練習の出目は固定です。'],
+ ['確認して進む','「1」が出たので両方の家から麦＋1。収穫は自動です。'],
+ ['仕事場を選ぶ','緑の働き手は2人。1人目で畑を建てましょう。'],
+ ['大工','建物を建てるなら大工へ。定員は2人で、両方の街で共有します。'],
+ ['畑','畑は麦を作る建物。行を押して費用と効果を見てみよう。',null,'.buildRow'],
+ ['建てる場所を選ぶ','畑は通常、木1個。春は建設に使う木が1個減るので、今は無料です。'],
+ ['','家の右隣をタップ。後で畑の上下左右に風車を置くと、麦が増えます。',null,'.tile[data-slot="8"]'],
+ ['','畑が働く数字を決めます。家の「1」と分けて「5」にしてみよう。',4],
+ ['建てる','建てたら1人目の仕事は完了。畑が働くのは次の周からです。'],
+ ['仕事場を選ぶ','赤は山で石を集めました。緑の残り1人で得点を狙おう。'],
+ ['お祭り','お祭りは毎周先着1人。手元の麦を得点に変えられます。'],
+ ['麦2で3点をもらう','麦を2個使って3点。赤の最後の仕事が終わると、自動で食事です。']
+]
+function startTownLesson(){startLesson(true)}
+function startLesson(town=false){
  if(!lessonRun){pauseClock();lessonRun={prev:g,active:onBoard}}
- lessonRun.step=0
- g=fresh(2,2);g.frames=[];g.started=true;startRealm()
+ lessonRun.step=0;lessonRun.town=town
+ g=fresh(2,2);g.frames=[];g.started=true
+ if(town){render();lessonPaint();return}
+ startRealm()
  g.market=[6,...g.market.filter(i=>i!==6)].slice(0,8)
  const w=g.p[0].wiz
  for(const id of [0,4])w.ready.push(...w.bin.splice(w.bin.indexOf(id),1))
@@ -1010,7 +1027,7 @@ function lessonClick(b){
  if(active)render();else titleScreen()
  return
  }
- if(b.hasAttribute('data-repeat'))return startLesson()
+ if(b.hasAttribute('data-repeat'))return startLesson(lessonRun.town)
  if(!b.classList.contains('lessonFocus'))return
  b.classList.remove('lessonFocus');board.querySelector('.lessonTip')?.remove()
  lessonRun.step++
@@ -1023,17 +1040,19 @@ function lessonClick(b){
 }
 function lessonPaint(){
  const s=lessonRun.step,exit='<button data-stop>練習を終える</button>'
+ const steps=lessonRun.town?townSteps:practiceSteps
+ if(g.round===2&&lessonRun.town)return dialog('通常版の1周、完了！','<p>赤も森で仕事を終え、食事が済みました。春は働き手2人なら麦の消費は0です。</p><p>'+art(3)+' 畑を建設 ＋1点　／　お祭り ＋3点</p><p>手元　'+goods(g.p[0].r)+'</p><p>次の周の例　'+[1,5,5].map(pip).join(' ')+'<br>家が1回で麦＋1、畑が2回で麦＋6。合計で麦7個！</p><small>本番は毎周ランダムに振ります。練習は保存されません。</small><br><button data-repeat>もう一度練習</button>'+exit,false)
  if(g.round===2)return dialog('最初の1周、完了！','<p>赤も森へ行き、食事が終わりました。春は2匹なら麦の消費は0です。</p><p>'+goods(g.p[0].r)+'</p>'+g.p[0].pets.map(f=>portrait(f)+petName(f)+progressPet(f)).join('')+'<p>次の周にはゴーレムが手札に入り、改造したサイコロで収穫します。</p><small>練習は保存されません。本番の手札とショップは毎回変わります。</small><br><button data-repeat>もう一度練習</button>'+exit,false)
- const [name,tip,n]=practiceSteps[s],area=board.querySelector('.overlay')||board
- const target=n==null?[...area.querySelectorAll('button:not(:disabled)')].find(b=>b.textContent.includes(name)):area.querySelectorAll('.number')[n]
+ const [name,tip,n,selector='button']=steps[s],area=board.querySelector('.overlay')||board
+ const target=n==null?[...area.querySelectorAll(selector+':not(:disabled)')].find(b=>b.textContent.includes(name)):area.querySelectorAll('.number')[n]
  target?.classList.add('lessonFocus')
  target?.scrollIntoView({block:'nearest',behavior:'instant'})
  const up=target?.getBoundingClientRect().top>innerHeight/2
- board.insertAdjacentHTML('beforeend','<div class="lessonTip" style="'+(up?'top':'bottom')+':1%"><b>練習 '+(s+1)+' / '+practiceSteps.length+'</b><span>'+tip+'</span>'+exit+'</div>')
+ board.insertAdjacentHTML('beforeend','<div class="lessonTip" style="'+(up?'top':'bottom')+':1%"><b>練習 '+(s+1)+' / '+steps.length+'</b><span>'+tip+'</span>'+exit+'</div>')
 }
 
 function magicStart(){
- dialog('魔法の王国　2年戦','<div class="grimoire"><div class="storyCover">'+companions.map((_,id)=>familiarPicture(id)).join('')+'</div><p>2人から始めて全16周。通常の街づくりに、個人のサイコロと魔法の手札が加わります。</p><p>毎周、収穫後に手札が開きます。手番中は「魔法・手札」からカードの購入や面の変更もできます。</p><p>1〜6を揃えて魔法陣を育てましょう。住宅を建てると「召喚の門」で仲間を増やせます。使い魔の育成や大魔法も得点に！</p></div>'+btn('1周だけ練習する',startLesson,'gold')+btn('遊び方・カード一覧',()=>spellBook(magicStart))+btn('使い魔・大魔法',()=>spellBook(magicStart,4))+btn('戦略別のコツ',()=>spellBook(magicStart,5))+btn('戻る',reset)+btn('魔法の王国を始める',()=>{
+ dialog('魔法の王国　2年戦','<div class="grimoire"><div class="storyCover">'+companions.map((_,id)=>familiarPicture(id)).join('')+'</div><p>2人から始めて全16周。通常の街づくりに、個人のサイコロと魔法の手札が加わります。</p><p>毎周、収穫後に手札が開きます。手番中は「魔法・手札」からカードの購入や面の変更もできます。</p><p>1〜6を揃えて魔法陣を育てましょう。住宅を建てると「召喚の門」で仲間を増やせます。使い魔の育成や大魔法も得点に！</p></div>'+btn('1周だけ練習する',()=>startLesson(),'gold')+btn('遊び方・カード一覧',()=>spellBook(magicStart))+btn('使い魔・大魔法',()=>spellBook(magicStart,4))+btn('戦略別のコツ',()=>spellBook(magicStart,5))+btn('戻る',reset)+btn('魔法の王国を始める',()=>{
  pauseClock();g=fresh(2,2);g.frames=[];g.started=true;startRealm();render();magicMenu(4)
  },'arcane'))
 }
@@ -1044,7 +1063,7 @@ function reset(years=2,workers=2,exp=false,royal=false,individual=false){
  const choice=previous?.querySelector('select').value||'random'
  const change=(a,b)=>reset(a,b,exp,royal,individual)
  const option=(label,n,v,action)=>btn(label,action,n===v?'gold':'',true,'aria-pressed="'+(n===v)+'"')
- dialog('対戦の設定','<div class="options setup">'+option('通常版',true,!exp&&!extra,()=>reset(years,workers))+btn('✦ 魔法の王国　2年限定',magicStart,'arcane')+'<small>通常版の追加ルールは組み合わせ自由</small>'+
+ dialog('対戦の設定','<div class="options setup">'+option('通常版',true,!exp&&!extra,()=>reset(years,workers))+btn('通常版を1周練習',startTownLesson)+btn('✦ 魔法の王国　2年限定',magicStart,'arcane')+'<small>通常版の追加ルールは組み合わせ自由</small>'+
  '<div class="modules">'+[
  ['川の交易','季節の注文に配達して得点',exp,()=>reset(years,workers,!exp,royal,individual)],
  ['王様のお願い','3枚の依頼を早い者勝ちで達成',royal,()=>reset(years,workers,exp,!royal,individual)],
