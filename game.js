@@ -484,7 +484,7 @@ function spellBook(back,page=0,filter=0){
  const tabs=['1周の流れ','サイコロの面','魔法陣の育て方','カード一覧']
  const groups=['すべて','初期','資源','建設','出目','手札','得点','その他']
  const rows=[
- [['収穫する','それぞれのサイコロを3個ずつ振ります。自分の出目と同じ数字の建物が、出た回数だけ働きます。毎周、魔力も3増えます。'],
+ [['収穫する','共通サイコロはありません。各自の3個を同時に振ります。自分の出目と同じ数字の建物が、出た回数だけ働きます。毎周、魔力も3増えます。'],
  ['手札を使う','手札は5枚。自分の仕事の前に、1周合計2枚まで無料で使えます。例えば、木が1足りないときは「木こり」を使ってから大工へ。'],
  ['次の周に備える','「売り場」で1枚購入、「サイコロ」で1面改造できます。どちらも働き手は不要。最後の働き手を送る前に済ませましょう。最終周は通常の購入・改造はお休みです。'],
  ['仕事と食事','交互に働き手を送り、全員が働いたら食事です。「魔法の泉」は毎周先着1人で魔力＋3。魔力は持ち越せます。'],
@@ -519,11 +519,11 @@ function magicMenu(tab=0,msg=''){
  }).join('')+'</div>'
  const counts=levels(p),u=counts.filter(Boolean).length
  const body=[
- ()=>'<p>あと'+w.slots+'枚使えます　山札 '+w.deck.length+'枚　捨て札 '+w.bin.length+'枚</p>'+cards(w.hand,false)+(w.echo?btn('魔法陣で1軒発動',()=>cast(null,true),'gold',live):'')+'<small>有効　'+(['half','twin','festival','free','king'].flatMap((x,i)=>w[x]?[spells[[11,12,28,31,33][i]][0]]:[]).join('・')||'—')+'</small>',
+ ()=>!g.dice.length||w.slots==null?'<p>収穫後に手札が配られます。</p><p>「街へ戻る」からサイコロを振りましょう。</p>':'<p>あと'+w.slots+'枚使えます　山札 '+w.deck.length+'枚　捨て札 '+w.bin.length+'枚</p>'+cards(w.hand,false)+(w.echo?btn('魔法陣で1軒発動',()=>cast(null,true),'gold',live):'')+'<small>有効　'+(['half','twin','festival','free','king'].flatMap((x,i)=>w[x]?[spells[[11,12,28,31,33][i]][0]]:[]).join('・')||'—')+'</small>',
  ()=>'<p>毎周1枚まで。品切れなし。購入したカードは次周の手札へ。</p>'+cards(g.market,true),
  ()=>w.faces.map((f,i)=>'<p>第'+(i+1)+'個　'+f.map(faceName).join('　')+'</p>').join('')+btn(w.changed?'今周は改造済み':'面を付け替える',()=>forge(),'gold',live&&!w.changed&&!atEnd())+'<small>同じ数字は各3面、合計6面まで。特殊面は各2面まで。次の周から有効。</small>',
  ()=>'<div class="mandala"><svg viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="#f5d394"><circle cx="100" cy="100" r="94"/><circle cx="100" cy="100" r="87"/><path d="M100 13L175 143.5H25Z M100 187L25 56.5H175Z"/>'+digits.map((n,i)=>'<ellipse cx="100" cy="65" rx="24" ry="49" transform="rotate('+i*60+' 100 100)" fill="'+(counts[i]?'#e4a9ff55':'none')+'"/>').join('')+'</g></svg><b>'+u+'/6</b></div><div class="sigil">'+counts.map((n,i)=>'<span class="'+(n?'lit':'')+'">'+pip(i+1)+' '+n+'軒</span>').join('')+'</div><p>現在 '+u+'種類　次の収穫で判定</p><p>初めて3種類で魔力＋2、4種類で魔力3以下のカード1枚無料。<br>5種類で毎周手札6枚、6種類で毎周3枚使えます。<br>全数字2軒ずつで毎周1軒を追加発動。全数字3軒ずつで決算＋20点。</p>',
- ()=>'<p>① 収穫　各自のサイコロ3個を一緒に振り、魔力＋3。魔法の泉は毎周先着1人で魔力＋3。自分の出目だけが自分の街で働きます。</p><p>② 手札　毎周5枚引き、基本2枚まで。自分の仕事の前に使います。周が変わると手札は捨て札へ。山札が切れたら捨て札を混ぜます。</p><p>③ 成長　最後の働き手を送る前に、購入と改造を各1回。働き手は不要。魔力は持ち越せます。最終周は購入・通常改造なし。</p><p>④ 魔法陣　出目を集めて能力を解放。魔法操作の確定後は直前の仕事を取り消せません。</p>'+btn('詳しい遊び方',()=>spellBook(()=>magicMenu(4)))
+ ()=>'<p>① 収穫　共通サイコロはなく、各自の3個を振って魔力＋3。魔法の泉は毎周先着1人で魔力＋3。自分の出目だけが自分の街で働きます。</p><p>② 手札　毎周5枚引き、基本2枚まで。自分の仕事の前に使います。周が変わると手札は捨て札へ。山札が切れたら捨て札を混ぜます。</p><p>③ 成長　最後の働き手を送る前に、購入と改造を各1回。働き手は不要。魔力は持ち越せます。最終周は購入・通常改造なし。</p><p>④ 魔法陣　出目を集めて能力を解放。魔法操作の確定後は直前の仕事を取り消せません。</p>'+btn('詳しい遊び方',()=>spellBook(()=>magicMenu(4)))
  ][tab]()
  dialog(playerName(g.turn)+'　魔法の王国　✦ 魔力 '+w.mana,'<div class="grimoire"><nav>'+nav+'</nav><small>'+(msg||resource(p.r))+'</small>'+body+'</div>'+btn('街へ戻る',()=>board.querySelector('.overlay').remove())+(live?btn('仕事場へ',workList,'gold'):''),false)
 }
@@ -1435,9 +1435,17 @@ function bonusText(line){
  return reasons.length?'<small class="bonus">うち '+reasons.join('・')+'</small>':''
 }
 function showHarvest(entry,live=false){
- const rows=entry.summaries.map(({dice,net,lines,raw,mana},t)=>'<article><b>'+playerName(t)+'</b>　'+dice.map(pip).join(' ')+(raw?'<small>振った面　'+raw.map(faceName).join(' ')+'　魔力 '+mana+'</small>':dice.some((n,i)=>n!==entry.dice[i])?'<small>占いで変更</small>':'')+
- '<div class="report">'+(lines.map(l=>'<div>'+pip(l.n)+' <strong>'+types[l.id][0]+(l.up?' ★':'')+' ×'+l.count+'</strong><small>'+deltaText(l.net,'生産なし')+(l.miss?'（'+l.miss+'回は生産なし）':'')+'</small>'+bonusText(l)+'</div>').join('')||'<p>該当する建物なし</p>')+'</div><b>合計　'+deltaText(net)+'</b></article>').join('')
- dialog('第'+entry.round+'周の収穫　'+(g.magic?'魔法の王国':entry.dice.map(pip).join(' ')),'<div class="twocol">'+rows+'</div><p>★は強化済み。回数には強化分も含みます。<br>材料と点はすでに反映されています。</p>'+
+ const result=({dice,raw,mana})=>{
+ const faces=dice.map(pip).join(' ')
+ if(!raw)return faces+(dice.some((n,i)=>n!==entry.dice[i])?'<small>占いで変更</small>':'')
+ const changed=raw.length!==dice.length||raw.some((n,i)=>n!==dice[i])
+ return (changed?'振った面 '+raw.map(faceName).join(' ')+'<small>効果後 → '+(faces||'数字なし')+'</small>':faces)+'<small>魔力 '+mana+'</small>'
+ }
+ const rows=entry.summaries.map((summary,t)=>{
+ const {net,lines}=summary
+ return '<article><b>'+playerName(t)+'</b>　'+result(summary)+
+ '<div class="report">'+(lines.map(l=>'<div>'+pip(l.n)+' <strong>'+types[l.id][0]+(l.up?' ★':'')+' ×'+l.count+'</strong><small>'+deltaText(l.net,'生産なし')+(l.miss?'（'+l.miss+'回は生産なし）':'')+'</small>'+bonusText(l)+'</div>').join('')||'<p>該当する建物なし</p>')+'</div><b>合計　'+deltaText(net)+'</b></article>'}).join('')
+ dialog('第'+entry.round+'周の収穫　'+(g.magic?'各自3個・共通なし':entry.dice.map(pip).join(' ')),'<div class="twocol">'+rows+'</div><p>★は強化済み。回数には強化分も含みます。<br>材料と点はすでに反映されています。</p>'+
  (live?btn('確認して進む',()=>{g.pending=false;checkpoint();board.querySelector('.overlay').remove();if(g.magic)magicMenu()},'gold'):btn('記録に戻る',historyBox)),!live)
 }
 function historyBox(){
