@@ -357,8 +357,8 @@ const shortFees=[4,4,3,3,4,3,2,3,3,4,3,2,3,4,3,2,3,2]
 const longFees=[5,3,4,3,3,3,3,4,3,3,5,3,3,3,4,3,3,3,4,4,4,3,3,4,5,5,5,6,6,4,4,4,5,6,6,5]
 const crownNames=requests.map(x=>x[0]).concat('開拓の村 豊かな港 みんなの広場 パンの街 交易都市 黄金の麦畑 職人の工房 にぎやかな市場 大都市 聖なる都 匠の王国 調和の王国 黄金の都 大都市・上級 繁栄する街 祭りの王国 商人の都 王家の威光 多彩な国 水と森の都 豊かな国'.split(' '))
 const fee=i=>(g.years===1?shortFees:longFees)[i]
-function crownCard(i,t){
- const q=g.p[t],s=g.years===1,cap=(a,b)=>Math.min(a,b),pair=(a,b)=>+!!has(q,a)+ +!!has(q,b)
+function crownCard(i,t,s=g.years===1){
+ const q=g.p[t],cap=(a,b)=>Math.min(a,b),pair=(a,b)=>+!!has(q,a)+ +!!has(q,b)
  const pairs=digits.filter(n=>q.city.filter(b=>b?.n===n).length>=2).length
  const val=j=>requests[j][5](q,t)
  const [text,need,value]=[
@@ -425,6 +425,30 @@ function crownChoice(){
  dialog(playerName(job.t)+'　'+(full?'印章で交換できます':'お願いを1枚選べます'),'<p>この周は相手も同じお願いを達成できます。</p>'+job.ids.map(i=>btn(crownNames[i]+'　'+fee(i)+'点<small>'+crownCard(i,job.t).text+'</small>',()=>full?exchange(i):finish(i),'gold')).join('')+'<div>'+btn('この周は見送る',()=>finish())+'</div>',false)
 }
 const crownTrait=i=>i===7?'初めてお城を建てると2点':traits[i][1]
+function royalCatalog(){
+ const back=board.querySelector('.overlay'),base=fn.length
+ const live=onBoard&&g.crown&&g.royal
+ back?.remove()
+ function exit(){board.querySelector('.overlay')?.remove();fn.length=base;if(back)board.append(back)}
+ function show(tab){
+ fn.length=base
+ const short=tab===0,upper=tab===2,fees=short?shortFees:longFees
+ const current=live&&short===(g.years===1)
+ const cards=Array.from({length:[18,24,12][tab]},(_,k)=>k+(upper?24:0)).sort((a,b)=>fees[a]-fees[b]).map(i=>{
+ const c=crownCard(i,0,short)
+ const unit={1:'枚',2:'軒',3:'軒',4:'軒',5:'軒',6:'人',7:'軒',8:'種類',9:'種類',10:'種類',11:'回',12:'回',14:'軒',23:'軒',24:'軒',25:'軒',27:'枚',28:'軒',30:'回',31:'回',33:'種類'}[i]
+ const condition=unit?c.text+' '+c.need+unit:c.text
+ const progress=current&&!(tab===1&&g.round>8)?'<div style="display:flex;gap:.4em;margin-top:.3em">'+g.p.map((q,t)=>{
+ const v=crownCard(i,t,short)
+ return '<span style="flex:1;border-radius:1em" class="side'+t+'">'+colors[t]+' '+(q.claims.includes(i)?'獲得済':v.ok?'✓':v.value+'/'+v.need)+'</span>'
+ }).join('')+'</div>':''
+ return '<article><b>'+crownNames[i]+'　'+fees[i]+'点</b><div>'+condition+'</div>'+progress+'</article>'
+ }).join('')
+ dialog('♛ 王様のお願い　カード一覧',['1年戦 18枚','2年戦・1年目 24枚','2年戦・上級 12枚'].map((name,k)=>btn(name,()=>show(k),tab===k?'gold':'')).join('')+btn('戻る',exit)+
+ '<div style="margin:.5em;font-size:clamp(14px,1.35vw,21px)">'+['3枚ずつ公開。各街3枚まで獲得できます。','24枚から無作為に12枚を使い、3枚ずつ公開します。','第9周から4枚ずつ公開。1年目の建物やお祭り・売買の回数も数えます。'][tab]+(current&&!(tab===1&&g.round>8)?'<br>✓ は今の条件を満たす印。獲得できるのは公開中の札だけです。':'')+'</div><div class="royGrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:76vw;max-height:53vh;overflow:auto;align-items:start;touch-action:pan-y">'+cards+'</div>',false)
+ }
+ show(live&&g.years===1?0:2)
+}
 function crownPanel(){
  const upper=g.round>8
  const cards=g.royal?'<div class="royGrid">'+g.face.map(i=>'<article><b>'+crownNames[i]+'　'+fee(i)+'点</b><div>'+crownCard(i,0).text+'</div>'+g.p.map((q,t)=>{
@@ -434,7 +458,7 @@ function crownPanel(){
  dialog((upper?'2年目':'1年目')+'　'+seasons[season()].join('　')+(upper&&g.round===9&&!g.dice.length?'　街に5区画追加！':''),'<p>今の手番　'+playerName(g.turn)+'　／　目標　'+goals[g.goal][0]+' ＋4点</p>'+
  (g.trade?orderCard(g.round-(g.round-1)%2,false):'')+
  (g.royal?'<h3>♛ '+(upper?'上級の':'王様の')+'お願い　残り山札 '+g.deck.length+'枚</h3>'+cards+'<small>仕事のあとに各自1周1枚。季節が変わると最も古い未達成の札も入れ替えます。</small>':'')+
- '<div class="royGrid">'+g.p.map((q,t)=>'<article><b>'+playerName(t)+'</b> '+(g.individual?traits[q.trait][0]+'の街　'+crownTrait(q.trait):'')+(g.royal?'<div>今年 '+q.yearCards.length+'/3　累計 '+q.royalPoints+'点　♛ 印章'+(q.seal?'あり':'使用済')+'</div>'+q.yearCards.map(i=>crownNames[i]+fee(i)+'点').join('・'):'')+'</article>').join('')+'</div>'+btn('拡張の遊び方',crownGuide))
+ '<div class="royGrid">'+g.p.map((q,t)=>'<article><b>'+playerName(t)+'</b> '+(g.individual?traits[q.trait][0]+'の街　'+crownTrait(q.trait):'')+(g.royal?'<div>今年 '+q.yearCards.length+'/3　累計 '+q.royalPoints+'点　♛ 印章'+(q.seal?'あり':'使用済')+'</div>'+q.yearCards.map(i=>crownNames[i]+fee(i)+'点').join('・'):'')+'</article>').join('')+'</div>'+(g.royal?btn('お願いカード一覧',royalCatalog,'gold'):'')+btn('拡張の遊び方',crownGuide))
 }
 document.head.appendChild(document.createElement('style')).textContent=`
 .royGrid{display:flex;gap:.6em;margin:.55em auto;flex-wrap:wrap;max-width:79vw}
@@ -458,7 +482,7 @@ function crownGuide(practice=false){
  cargo.map((a,i)=>box(seasons[i][0],a.map(([n,c,v])=>n+' '+goods(c)+' → '+v+'点').join('<br>'))).join(''),
  traits.map(([n],i)=>box(n+'の街',crownTrait(i))).join('')
  ][tab]
- dialog('拡張の遊び方',['準備','お願い','年ごとの違い','川の交易','街の個性'].map((n,i)=>btn(n,()=>show(i),tab===i?'gold':'')).join('')+'<div class="royGrid">'+body+'</div><p>'+['川の交易を選ばないときは通常の交易船を使います。','例　2点の札を4点に交換すると＋2点。','前年の札は交換できません。',deliveryRule,'対戦前に各自3つの候補から1つ選びます。'][tab]+'</p>'+btn('お願いと印章を練習',()=>step(0),'gold')+btn('戻る',exit),false)
+ dialog('拡張の遊び方',['準備','お願い','年ごとの違い','川の交易','街の個性'].map((n,i)=>btn(n,()=>show(i),tab===i?'gold':'')).join('')+'<div class="royGrid">'+body+'</div><p>'+['川の交易を選ばないときは通常の交易船を使います。','例　2点の札を4点に交換すると＋2点。','前年の札は交換できません。',deliveryRule,'対戦前に各自3つの候補から1つ選びます。'][tab]+'</p>'+btn('お願いカード一覧',royalCatalog)+btn('お願いと印章を練習',()=>step(0),'gold')+btn('戻る',exit),false)
  }
  function step(k){
  const [title,caption,action]=[
