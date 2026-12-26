@@ -394,4 +394,36 @@ button.arcane,.bank button.arcane,.panel button.arcane{background:linear-gradien
 .spellList b{color:#512e67;font-size:1.7cqw}
 .spellList em{float:right;font-style:normal;background:#f4e4bf;padding:0 .45cqw;border-radius:.4cqw;font-size:1.3cqw}
 .panel .codex>small{font-size:1.4cqw}
-</style><main><section></section></main><script src="game.js?v=personal3"></script></html>
+/* Moon kingdom */
+.moonRealm{--art:url(mooncity.jpg);background:#131029}
+.moonRealm .bank{--ink:#134552;--aura:#3adac755;background:radial-gradient(ellipse at 50% 20%,var(--aura),transparent 60%),radial-gradient(ellipse at 50% 108%,var(--aura),transparent 54%),radial-gradient(1px 1px at 13% 31%,#fff8cd 65%,transparent),radial-gradient(1px 1px at 71% 83%,#fff8 60%,transparent),linear-gradient(#10102c,var(--ink),#100d29);background-size:auto,auto,7cqw 9cqw,10cqw 6cqw,auto;outline-color:#c59d73}
+.moonRealm .red{--ink:#602351;--aura:#e0528955}
+.moonRealm .bank.active{outline-color:#ffe299;box-shadow:inset 0 0 2cqw #ffcf7c44}
+.moonRealm .middle{background:#152258 url(moonriver.jpg) center / 100% 100% no-repeat;filter:none}
+.moonRealm .middle:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(closest-side,#fff7ae,transparent) 0 0/.48cqw .48cqw no-repeat;animation:none}
+.moonRealm .middle:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 20% 28%,#fff9c7 0.1cqw,#ffd67677 .18cqw,transparent .42cqw) 0 0/7cqw 11cqh;animation:wisp 8s ease-in-out infinite alternate}
+@keyframes wisp{0%{opacity:.25;background-position:0 0}65%{opacity:1}100%{opacity:.45;background-position:.8cqw -4cqh}}
+@media(prefers-reduced-motion:reduce){.moonRealm .middle:before{animation:none}}
+.moonRealm .middle .tag{background:linear-gradient(#332457f7,#151632f7);color:#fff2ca;outline-color:#c99c57;border-color:#f8de9c;box-shadow:0 .2cqw .55cqw #0e092e}
+.moonRealm .middle .job.full .tag{background:#302f43ec;color:#ded4cb}
+.moonRealm .job .pawn{background:#827999}
+.moonRealm .job .p0{background:#57fbd0}
+.moonRealm .job .p1{background:#ff7892}
+.moonRealm .bank .land{filter:none;border-color:#edc27f;box-shadow:0 0 1.2cqw #b290ed55}
+.moonRealm .tile.empty{filter:none;background-color:#12142b;background-blend-mode:normal;box-shadow:inset 0 0 1.3cqw #120e3280;border-color:#fff6b68c}
+.moonRealm .tile{border-color:#9bd0f349}
+.moonRealm .goods span{background:#0b0d29a8;border:1px solid #e8cc913d}
+.moonRealm .score{color:#ffebbc;text-shadow:0 0 1cqw var(--aura)}
+.moonRealm .bank .tools button{background:#211936;color:#ffedc8;border-color:#d8b478;box-shadow:0 .2cqw #080519}
+.moonRealm .bank .tools .arcane{background:linear-gradient(130deg,#7741a1,#442367);box-shadow:0 0 .65cqw #dc9cff77}
+.moonRealm .dice>b{background:linear-gradient(145deg,#fff,#dac7f8);box-shadow:0 .27cqw #9270b3,0 0 1cqw #aa82fc88}
+.moonRealm .seasonbar{background:#211939;color:#fff2ce}
+.moonRealm .seasonbar button{color:#fff2ce;background:transparent}
+.moonRealm .lastMage{color:#ffdfa3;font-size:1.31cqw}
+.paths{display:grid;grid-template-columns:1fr 1fr;gap:.7cqw;margin:.55cqw 0}
+.paths>div,.turnSample{background:#eee5f6;border-left:.3cqw solid #8961a6;padding:.65cqw 1cqw;color:#45285e;border-radius:.35cqw}
+.paths small{color:#462f29;margin-top:.3cqw}
+.turnSample{margin:.6cqw 0;line-height:1.7}
+.quickMagic{text-align:left}
+.quickMagic b{color:#57316e}
+</style><main><section></section></main><script src="game.js?v=moonrealm1"></script></html>
