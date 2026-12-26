@@ -435,4 +435,50 @@ button.arcane,.bank button.arcane,.panel button.arcane{background:linear-gradien
 .turnSample{margin:.6cqw 0;line-height:1.7}
 .quickMagic{text-align:left}
 .quickMagic b{color:#57316e}
-</style><main><section></section></main><script src="game.js?v=familiarsLR1"></script></html>
+.fPic{display:inline-block;flex:none;vertical-align:middle;width:6cqw;aspect-ratio:1;background:url(companions.jpg) 0 0/300% 200%;border-radius:50%;border:.15cqw solid #edc87c;box-shadow:0 .3cqw .9cqw #180d3744}
+.panel .codex nav{flex-wrap:wrap}
+.panel .storyNav button,.panel .sCtrl button{min-height:3.7cqw;font-size:1.45cqw;padding:.4cqw 1.1cqw;margin:.4cqw}
+.sStage{--art:url(mooncity.jpg);position:relative;display:grid;place-items:center;isolation:isolate;overflow:hidden;background:#191736;border:double .32cqw #d1aa67;color:#ffeecc;border-radius:1.1cqw;min-height:25cqh;margin:.45cqw auto}
+.sStage:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#12112a97,#200e37bb,#17143784),url(moonriver.jpg) center 53% /cover;z-index:-1}
+.sSeq{display:flex;align-items:center;justify-content:space-evenly;width:100%;padding:1cqh 0}
+.sSeq>div{width:29%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2cqh;animation:sceneIn .6s ease-out var(--delay) backwards}
+.sSeq>i{font:normal 4cqw Georgia;color:#ffe298;animation:glint .8s ease 2}
+.sSeq>i:nth-child(4){animation-delay:.7s}
+.sSeq small{background:#171331e8;color:#fff6d9;border-radius:.5cqw;padding:.4cqw .8cqw;font-size:1.45cqw}
+.sTile,.sAmount,.sRoll,.sCard,.sSeq .fPic{height:min(9cqw,14cqh)}
+.sTile{position:relative;display:inline-block;aspect-ratio:1.24}
+.sTile .art{width:100%;height:100%;float:none;border:.17cqw solid #ffdc8e}
+.panel:has(.grimoire) .sTile .pip{position:absolute;right:.3cqw;top:.3cqw;width:2.8cqw}
+.sRoll,.sAmount,.sCard{display:flex;align-items:center;justify-content:center}
+.panel:has(.grimoire) .sRoll .pip{width:4.5cqw;margin:.3cqw;animation:faceDown .7s ease-in-out var(--delay) backwards;box-shadow:0 .35cqw #bb895e}
+.sAmount{color:#ffe490;font-size:2.65cqw;text-shadow:0 0 .9cqw #79367d,0 .2cqw .3cqw #11071c;background:radial-gradient(ellipse,#653d94aa,transparent 70%);width:100%}
+.sCard{flex-direction:column;color:#ffedb0;background:linear-gradient(#83558f,#301d4e);border:.36cqw double #efc577;border-radius:.6cqw;min-width:8cqw;font-size:2.7cqw;transform:rotate(-5deg);box-shadow:0 0 1.4cqw #e6c5ff9c}
+.sCard strong{font-size:1.4cqw}
+.sSeq .fPic{width:auto}
+.pairPics{display:flex}
+.pairPics .fPic+.fPic{margin-left:-.7cqw}
+.sCopy{margin:.8cqw auto .25cqw;line-height:1.55;font-size:1.53cqw}
+.sCopy b{font-size:1.9cqw;color:#582862}
+.sCtrl span{font-size:1.55cqw;margin:0 1cqw}
+.sRing{position:relative;display:grid;place-items:center;border:.32cqw double #fee2a0;border-radius:50%;width:20cqh;aspect-ratio:1;background:radial-gradient(circle,#422464,#30153dba);box-shadow:0 0 2cqw #ebbaff;animation:ringLight 1s 1.5s backwards}
+.sRing b{color:#ffdf91;animation:sceneIn .45s 1.5s backwards}
+.sRing>span{position:absolute;transform:rotate(var(--turn)) translateY(-9.8cqh) rotate(calc(-1 * var(--turn)));animation:ringLight .42s var(--delay) backwards}
+.sRing>span>.pip{display:grid}
+@keyframes ringLight{from{opacity:.2;box-shadow:none}}
+@keyframes sceneIn{from{opacity:.15;transform:translateY(1.2cqw)}}
+@keyframes faceDown{from{transform:perspective(24cqw) rotateX(170deg) translateY(-1cqw)}}
+@keyframes glint{50%{transform:translateX(.6cqw);text-shadow:0 0 .65cqw gold}}
+@media(prefers-reduced-motion:reduce){.sStage *{animation:none!important}}
+.panel .gateCards .fPic,.spellList .fPic{width:3.4cqw;margin-right:.55cqw}
+.panel .gateCards button.spell{padding:.4cqw;min-height:10.4cqw;gap:.2cqw}
+.storyCover{display:flex;justify-content:center;gap:.5cqw;margin:.6cqw auto}
+.tryRoll{font-size:1.35cqw;color:#52325f}
+.panel .tryRoll button{font-size:1.4cqw;min-height:3.25cqw;padding:.23cqw 1.2cqw;margin:.12cqw .35cqw}
+@media(prefers-reduced-motion:no-preference){
+.sStage:has(+.tryRoll) .sTile{animation:yieldLight .42s .85s var(--hits)}
+.sStage:has(+.tryRoll) .sSeq>div:last-child{animation-delay:calc(.9s + var(--hits)*.42s)}
+.sStage .sCard{animation:turnCard .55s var(--delay) backwards}
+}
+@keyframes yieldLight{50%{box-shadow:0 0 1.3cqw #ffe783;filter:brightness(1.45)}}
+@keyframes turnCard{from{transform:perspective(30cqw) rotateY(90deg)}}
+</style><main><section></section></main><script src="game.js?v=magicbook23"></script></html>

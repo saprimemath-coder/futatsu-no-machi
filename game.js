@@ -411,7 +411,7 @@ function gate(){
  const reason=p.people===4?'4匹そろいました。':!room?'先に建築所で住宅を1軒建てましょう。':!can(cost)?'麦2と金2が必要です。':'どの使い魔を呼びますか？'
  dialog('召喚の門　各街で毎周1回','<div class="grimoire"><p>'+reason+'</p><small>麦2・金2を払います。食事は今周から、仕事は次周から。相手と同じ種類もOK。</small><div class="spellcards gateCards">'+companions.map(([icon,n,j,place,bonus],id)=>{
  const owned=p.pets.some(f=>f.id===id)
- return btn('<b>'+icon+' '+n+'</b><small>'+place+'<br>'+bonus+'</small><strong>'+(owned?'仲間です':'召喚する')+'</strong>',()=>finishJob(3,n+'を召喚',cost,()=>{p.people++;p.pets.push({id,x:0,used:true})}),'spell',!owned&&room&&can(cost))
+ return btn('<b>'+familiarPicture(id)+n+'</b><small>'+place+'<br>'+bonus+'</small><strong>'+(owned?'仲間です':'召喚する')+'</strong>',()=>finishJob(3,n+'を召喚',cost,()=>{p.people++;p.pets.push({id,x:0,used:true})}),'spell',!owned&&room&&can(cost))
  }).join('')+'</div></div>'+(!room&&p.people<4?btn('住宅を見る',()=>choose(housingId)):'')+btn('仕事場に戻る',workList))
 }
 const circleText='1〜6を各1軒で5点、各2軒でさらに15点、各3軒でさらに30点。合計最大50点。'
@@ -419,7 +419,7 @@ function realmGuide(q){
  const roster=q?q.pets.map(f=>'<article><b>'+petName(f)+'　Lv.'+petLevel(f)+'</b><em>'+(f.used?'仕事済み':'待機')+'</em><div>'+(f.id<0?'どの仕事にも行けます':companions[f.id].slice(3).join('　'))+'　'+(f.x>=6?'成長完了':'次まであと'+((f.x>=3?6:3)-f.x)+'回')+'</div></article>').join(''):''
  const awards=wonders.map(([name,pts,goal],i)=>'<div>'+(q?.great===i?'★ ':'')+name+'　'+pts+'点　'+goal+'</div>').join('')
  return '<div class="spellList lessons">'+roster+'<article><b>住宅を建てる → 召喚の門 → 次周から派遣</b><div>見習い2匹で開始。住宅1軒ごとに1匹追加、最大4匹。各街で毎周1回、麦2と金2で召喚。仕事場を選ぶと自動派遣。「仕事場を選ぶ」で名前を押すと手動指定できます。</div></article>'+
- '<article><b>3回派遣でLv.2、6回でLv.3</b><div>見習いも含めて1匹ずつ、レベル順に1・3・6点。追加行動で使い魔が残っていなければ育成はお休み。</div>'+companions.map(([icon,n,j,place,bonus])=>'<div>'+icon+' '+n+'　'+place+'　'+bonus+'</div>').join('')+'<div>矢印はLv.1 → 2。Lv.3は得意な仕事でさらに1点。ドラゴンだけは研究所で強化を担当すると1点。</div></article>'+
+ '<article><b>3回派遣でLv.2、6回でLv.3</b><div>見習いも含めて1匹ずつ、レベル順に1・3・6点。追加行動で使い魔が残っていなければ育成はお休み。</div>'+companions.map(([icon,n,j,place,bonus],id)=>'<div>'+familiarPicture(id)+n+'　'+place+'　'+bonus+'</div>').join('')+'<div>矢印はLv.1 → 2。Lv.3は得意な仕事でさらに1点。ドラゴンだけは研究所で強化を担当すると1点。</div></article>'+
  '<article><b>大魔法　'+(q?.great>=0?wonders[q.great][0]:'各街で一度だけ')+'</b><div>仕事を終えた時点で最初に満たした1つを自動発動。同時なら上から優先します。</div>'+awards+'</article>'+
  '<article><b>魔法の習得'+(q?'　'+learned(q)+'種類・'+studyScore(q)+'点':'')+'</b><div>売り場の魔法を使うと、3種類で3点、5種類でさらに5点、8種類でさらに10点。初期5種類は対象外。無料入手も対象です。</div>'+(q?'<div>使用済み　'+(q.seen.filter(i=>i>=5).map(i=>spells[i][0]).join('・')||'なし')+'</div>':'')+'</article>'+
  '<article><b>魔法陣と先手順</b><div>'+circleText+' 後手の赤は石＋1。先手は緑→赤→赤→緑の順を繰り返します。通常の強化は石1・金3。夏は魔力＋1、秋はカードの購入費−1。</div></article></div>'
@@ -562,9 +562,62 @@ function forge(free){
  }
  dialog('付け替える面を選ぶ',w.faces.map((f,d)=>'<p>第'+(d+1)+'個 '+f.map((v,i)=>btn(faceName(v),()=>pick(d,i),'number')).join('')+'</p>').join('')+btn('戻る',()=>magicMenu(free?0:2)),false)
 }
-function spellBook(back,page=0,filter=0){
+// Read-only animated examples. No game state or game randomness is consumed.
+const familiarPicture=id=>'<span class="fPic" role="img" aria-label="'+companions[id][1]+'" style="background-position:'+id%3*50+'% '+(id<3?0:100)+'%"></span>'
+function magicStory(back,page,step,hits){
+ const go=i=>spellBook(back,page,0,i,false,i===step?hits:2)
+ const sample=(page===0&&step===0)?'<div class="tryRoll">3の数を変える '+[1,2,3].map(i=>btn(i+'個',()=>spellBook(back,0,0,0,false,i),hits===i?'arcane':'')).join('')+'</div>':''
+ const tile=(id,n)=>'<span class="sTile">'+art(id)+(n?pip(n):'')+'</span>'
+ const roll=(...ns)=>'<span class="sRoll">'+ns.map(pip).join('')+'</span>'
+ const animal=familiarPicture
+ const card=id=>'<span class="sCard">✦<strong>'+spells[id][0]+'</strong></span>'
+ const amount=t=>'<span class="sAmount">'+t+'</span>'
+ const pair=(a,b)=>'<span class="pairPics">'+animal(a)+animal(b)+'</span>'
+ const ring=digits.map((n,i)=>'<span style="--turn:'+60*i+'deg;--delay:'+i*.23+'s">'+pip(n)+'</span>').join('')
+ const diagram='<div class="sRing"><b>＋5点</b>'+ring+'</div>'
+ const seq=(...items)=>'<div class="sSeq">'+items.map(([pic,caption],i)=>'<div style="--delay:'+i*.7+'s">'+pic+'<small>'+caption+'</small></div>').join('<i>›</i>')+'</div>'
+ const route=(a,b,id,target,award)=>seq([pair(a,b),companions[a][1]+' ＋ '+companions[b][1]],[tile(id),target],[amount('＋'+wonders[award][1]+'点'),wonders[award][0]])
+ const lessons={
+ 0:[
+ ['収穫','自分の出目で、自分の街が働く',seq([roll(3,hits>=2?3:2,hits===3?3:6),'自分の3個'],[tile(3,3), '畑が'+hits+'回発動'],[amount('麦 ＋'+hits*3),'春の例']),'緑と赤がそれぞれ3個を振ります。共通の出目はありません。<br>毎周、魔力も3増えます。夏はさらに1増えます。'],
+ ['手札','足りない木を手札で補う',seq([amount('木 1'),'手元にある木'],[card(0),'タップで木＋1'],[tile(21),'木2と石1で住宅']),'例は春以外で割引なし。手札を使っても魔力や働き手は減りません。<br>毎周、基本は5枚引いて合計2枚まで。残りは次の周に捨てます。'],
+ ['購入','「売り場」で次の手札を準備',seq([amount('魔力 3'),'所持する魔力'],[card(6),'通常価格は魔力2'],[amount('石 ＋3'),'次周に使うと獲得']),'売り場にゴーレムがあれば、タップで購入。次の周に手札に入ります。<br>毎周1枚まで。売り切れはなく、相手も同じ魔法を買えます。'],
+ ['改造','準備は最後の1匹を送る前に',seq([roll(2),'第1個の面を選ぶ'],[amount('魔力 −2'),'初めての数字変更'],[roll(5),'次周から5の面が増える']),'「サイコロ」→「面を付け替える」で通常は毎周1面。<br>購入も改造も任意。両方しても働き手は減りません。最終周はどちらもお休み。'],
+ ['派遣','1匹送ると、相手の番へ',seq([animal(0),'黒猫 Lv.1'],[amount('泉 ＋3'),'魔法の泉へ'],[amount('魔力 ＋4'),'得意な仕事で＋1']),'「仕事場へ」から行き先を選択。魔法の泉は毎周、2人のうち先着1人です。<br>相手が全員を送り終えたら、残った人が続けて派遣します。'],
+ ['食事','全員が働いたら、食事は自動',seq([pair(2,4),'見習い2匹＋仲間2匹'],[tile(3),'春〜秋は麦2'],[amount('麦 3'),'冬だけ1個増える']),'必要な麦は人数から2を引いた数。足りない麦1個につき−1点。<br>魔力や残った資源は持ち越せます。16周目の食事後、合計点が高い街の勝ち！']
+ ],
+ 1:[
+ ['星','星が出てから数字を決める',seq([amount('★'),'星の面・魔力6'],[roll(5),'好きな数字を選ぶ'],[tile(11,5),'欲しい建物が発動']),'5の建物が多いなら5、麦が足りなければ畑の数字へ。<br>面を買うときに使う魔力と、出たときの効果は別です。'],
+ ['虹','隣り合う数字を両方発動',seq([amount('虹 4・5'),'魔力7'],[roll(4,5),'2つの目になる'],[tile(5,5),'4の畑と5のパン屋など']),'虹は連続する2つの数字を選びます。両方が1回ずつ働きます。<br>異なる数字で建物を育てたいときにおすすめ。'],
+ ['宝石','同じ数字が一度に2つ',seq([amount('宝石 5'),'魔力8'],[roll(5,5),'5が2つ'],[tile(11,5),'強化したお城なら＋12点']),'お城は1回3点。強化で2回、5が2個なら合計4回です。<br>同じ目の建物が多いほど、一度にたくさん発動します。'],
+ ['金貨・王冠','建物を通さずに獲得',seq([amount('金 ＋5'),'金貨・魔力3'],[amount('＋2点'),'王冠・魔力4']),'金貨か王冠が出ると、該当する報酬を直接受け取ります。<br>この面から数字は出ません。街で育てた建物の数も見て選びましょう。'],
+ ['炎','振り直すサイコロを選べる',seq([amount('炎'),'魔力4'],[roll(1,5,5),'好きな1個を選ぶ'],[roll(5),'振り直しの一例']),'炎の代わりに、選んだサイコロをもう一度振った結果を使います。<br>同じ数字の面は1個に3面、全体で6面まで。特殊面は1個に2面まで。']
+ ],
+ 2:[
+ ['数字を集める','6つの数字を街にそろえよう',diagram,'数えるのは建物の右上の数字。最初の家の1も入ります。<br>1〜6が1軒ずつで＋5点。サイコロの面を替えても建物の数字は変わりません。'],
+ ['能力を解放','違う数字を増やすたび、次の収穫で判定',seq([roll(1,2,3),'3種類で魔力＋2'],[card(6),'4種類で魔力3以下を1枚無料'],[amount('手札 6枚'),'5種類で毎周1枚多く引く']),'3・4種類のご褒美は初回のみ。6種類そろうと毎周3枚使えます。<br>無料のカードも売り場で選び、次の手札に加えます。'],
+ ['2軒目以降','1〜6をもう一巡すると大きく伸びる',seq([amount('5点'),'各1軒'],[amount('20点'),'各2軒・累計'],[amount('50点'),'各3軒・累計']),'各2軒で次の収穫から毎周、手札画面で1軒を追加発動。<br>大魔法が未発動なら「星の覚醒」の条件も達成。各3軒には18区画必要です。']
+ ],
+ 4:[
+ ['召喚','住宅を建てたら、召喚の門へ',seq([tile(21),'建築所で住宅を建てる'],[amount('麦2・金2'),'門に1匹を送る'],[animal(2),'仲間は次の周から働く']),'見習い2匹で始まり、住宅1軒ごとに1匹追加、最大4匹です。<br>門は各街で毎周1回。相手と同じ種類も選べます。食事は召喚した周からです。'],
+ ['育成','同じ子を6回送ってLv.3に',seq([animal(4),'Lv.1　農場で麦＋1'],[animal(4),'3回派遣でLv.2　麦＋2'],[animal(4),'6回派遣でLv.3　さらに1点']),'例はウサギ。どの仕事でも派遣回数に入ります。能力は派遣前のレベルで発動。<br>自動で選ばれないときは「仕事場を選ぶ」から名前を押して指定できます。'],
+ ['大魔法','一番先に達成した大魔法が発動',seq([pair(2,4),'2匹ともLv.3'],[amount('計4匹'),'見習い2匹も含む'],[amount('＋25点'),'百獣の王']),'各街で一度だけ。仕事の終了時に自動発動し、後から別の大魔法には替えられません。<br>同時に達成した場合の優先順と全5種の条件は「一覧で読む」へ。'],
+ ['魔法の習得','買った魔法は手札で使って得点',seq([amount('3点'),'3種類'],[amount('8点'),'5種類・累計'],[amount('18点'),'8種類・累計']),'習得は売り場のカード限定で、無料入手も対象。使った種類には✓が付きます。<br>大魔法「禁断の魔導書」の8種類には、初期カードも数えます。']
+ ],
+ 5:[
+ ['建築','石を集めて、得点の建物を強化',route(2,3,11,'お城などを5軒強化',0),'ドラゴンは建築所、キツネは錬金工房へ。研究所の通常強化は石1・金3です。<br>5軒目を強化する前に金30が貯まると、先に「黄金の錬金術」が発動します。'],
+ ['召喚','早く仲間を増やし、育成の回数を確保',route(2,4,21,'住宅2軒と仲間2匹',1),'ドラゴンで建築を続け、ウサギで食事を確保。2匹目も遅くとも第10周までに呼ぶと、残り6周で毎周1回ずつ送れます。祭壇だけに偏らず、建物にも投資しましょう。'],
+ ['魔法','手札を回して、違う魔法を使う',route(0,1,19,'初期を含む8種類を使用',2),'黒猫は魔法の泉、フクロウは研究所へ。初期5種類をすべて使えば、売り場の3種類で大魔法の条件に届きます。学者が並んだら、手札を増やすのに便利です。'],
+ ['魔法陣','足りない数字を選びながら建てる',route(1,3,10,'1〜6を各2軒',3),'キツネで強化費を稼ぎ、フクロウで次の手札を増やします。数字のない住宅は数えません。<br>1年目から安い建物で種類を増やし、2年目は少ない数字を優先しましょう。'],
+ ['お金','金を残せる街なら、もう一つの道',route(2,3,12,'金30を同時に所持',4),'パン屋を商店の隣に建てたり、川沿いに港を建てたりすると稼ぎやすくなります。<br>金は消費せずに発動。発動した後は、金を建築や強化に使っても15点は残ります。']
+ ]}
+ const items=lessons[page], [_,title,scene,body]=items[step]
+ return '<div class="storyNav">'+items.map(([name],i)=>btn(name,()=>go(i),step===i?'arcane':'')).join('')+'</div><div class="sStage" style="--hits:'+hits+'">'+scene+'</div>'+sample+'<div class="sCopy"><b>'+title+'</b><div>'+body+'</div></div><div class="sCtrl">'+btn('前へ',()=>go(step-1),'',step>0)+btn('もう一度',()=>go(step))+'<span>'+(step+1)+' / '+items.length+'</span>'+btn(step+1<items.length?'次へ':'最初へ',()=>go((step+1)%items.length),'gold')+(page===5?'':btn('一覧で読む',()=>spellBook(back,page,0,step,true)))+'</div>'
+}
+
+function spellBook(back,page=0,filter=0,step=0,plainView=false,hits=2){
  const modern=back===magicStart||!onBoard||g.realm
- const tabs=['1周の流れ','サイコロの面','魔法陣の育て方','カード一覧',...(modern?['使い魔・大魔法']:[])]
+ const tabs=['1周の流れ','サイコロの面','魔法陣の育て方','カード一覧',...(modern?['使い魔・大魔法','戦略別のコツ']:[])]
  const groups=['すべて','初期','資源','建設','出目','手札','得点','その他']
  const rows=[
  [['収穫する','共通サイコロはありません。各自の3個を同時に振ります。自分の出目と同じ数字の建物が、出た回数だけ働きます。毎周、魔力も3増えます。'],
@@ -579,15 +632,17 @@ function spellBook(back,page=0,filter=0){
  ['5種類 ／ 6種類','5種類で毎周の手札が6枚に。6種類で毎周3枚まで使えます。'],
  ['1〜6が各2軒以上','毎周、手札画面から建物を1軒追加で発動できます。'],['1〜6が各3軒以上',modern?circleText:'決算でさらに20点！ 全16周の合計点で勝負します。']]
  ]
+ if(modern)rows[0][1][1]=rows[0][1][1].replace('大工へ','建築所へ')
  if(modern)rows[0][3][1]=rows[0][3][1].replace('森に','妖精の森に')
  const nav=tabs.map((s,i)=>btn(s,()=>spellBook(back,i),i===page?'gold':'')).join('')
  let body=''
- if(page===4)body=realmGuide(onBoard&&g.realm?p:null)
+ if(modern&&page!==3&&!plainView)body=magicStory(back,page,step,hits)
+ else if(page===4)body=realmGuide(onBoard&&g.realm?p:null)
  else if(page===3){
  const list=spells.map(([name,c,d],i)=>({name,c,d,k:1+Math.floor(i/5),i})).filter(x=>!filter||x.k===filter)
  body='<small>全'+spells.length+'種類　初期は5種類で計8枚。売り場は対戦ごとに8種類。2人共通で売り切れなし。魔力は購入時だけ必要です。</small><nav>'+groups.map((s,i)=>btn(s,()=>spellBook(back,3,i),i===filter?'gold':'')).join('')+' </nav><div class="spellList">'+list.map(({name,c,d,k,i})=>'<article><b>'+name+'</b><em>'+(k===1?'初期 ×'+(i<3?2:1):'魔力 '+c)+'</em><div>'+d+'</div></article>').join('')+'</div>'
  }else body='<div class="spellList lessons">'+rows[page].map(([title,t],i)=>'<article><b>'+(page===0?(i+1)+'　':'')+title+'</b><div>'+t+'</div></article>').join('')+'</div>'
- dialog('魔法の王国　'+(page===3?'魔法カード一覧':'遊び方　・　2年戦'),'<div class="grimoire codex"><nav>'+nav+'</nav>'+body+'</div>'+btn('戻る',back),false)
+ dialog('魔法の王国　'+(page===3?'魔法カード一覧':'遊び方　・　2年戦'),'<div class="grimoire codex"><nav>'+nav+'</nav>'+body+'</div>'+(modern&&plainView?btn('絵で見る',()=>spellBook(back,page,0,step)):'')+btn('戻る',back),false)
 }
 function magicMenu(tab=0,msg=''){
  const w=p.wiz,live=g.dice.length&&!g.end&&!g.pending
@@ -608,7 +663,7 @@ function magicMenu(tab=0,msg=''){
  ()=>'<p>カードを押すと購入。次の周の手札に入ります。'+(g.realm?' ✓は使用済み。習得 '+learned(p)+'種類（'+studyScore(p)+'点）':'')+'</p>'+cards(g.market,true),
  ()=>w.faces.map((f,i)=>'<p>第'+(i+1)+'個　'+f.map(faceName).join('　')+'</p>').join('')+btn(w.changed?'今周は改造済み':'面を付け替える',()=>forge(),'gold',live&&!w.changed&&!atEnd())+'<small>同じ数字は各3面、合計6面まで。特殊面は各2面まで。次の周から有効。</small>',
  ()=>'<div class="mandala"><svg viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="#f5d394"><circle cx="100" cy="100" r="94"/><circle cx="100" cy="100" r="87"/><path d="M100 13L175 143.5H25Z M100 187L25 56.5H175Z"/>'+digits.map((n,i)=>'<ellipse cx="100" cy="65" rx="24" ry="49" transform="rotate('+i*60+' 100 100)" fill="'+(counts[i]?'#e4a9ff55':'none')+'"/>').join('')+'</g></svg><b>'+u+'/6</b></div><div class="sigil">'+counts.map((n,i)=>'<span class="'+(n?'lit':'')+'">'+pip(i+1)+' '+n+'軒</span>').join('')+'</div><p>現在 '+u+'種類　次の収穫で判定</p><p>初めて3種類で魔力＋2、4種類で魔力3以下のカード1枚無料。<br>5種類で毎周手札6枚、6種類で毎周3枚使えます。<br>全数字2軒ずつで毎周1軒を追加発動。'+(g.realm?circleText:'全数字3軒ずつで決算＋20点。')+'</p>',
- ()=>'<div class="quickMagic"><p><b>① 収穫</b>　自分のサイコロ3個で自分の街が働き、魔力＋3。共通の出目はありません。</p><p><b>② 手札</b>　5枚から毎周合計2枚まで無料で使えます。</p><p><b>③ 準備は自由</b>　「売り場」でカードを買う、「サイコロ」で面を替える。どちらも魔力を払い、次の周から使えます。働き手は減りません。</p><p><b>④ 仕事</b>　「仕事場へ」で1人送ると相手の番。最後の1人を送る前に③を済ませましょう。全員が働いたら食事の麦は自動で引かれます。</p></div>'+btn('詳しい遊び方',()=>spellBook(()=>magicMenu(4)))+(g.realm?btn('使い魔と大魔法',()=>magicMenu(6),'arcane'):'')
+ ()=>g.realm?'<div class="storyCover">'+companions.map((_,id)=>familiarPicture(id)).join('')+'</div><p>まずは自分のサイコロ3個を振り、手札を使ってから仕事場へ。<br>住宅を建てたら「召喚の門」で仲間を選べます。</p>'+btn('詳しい遊び方',()=>spellBook(()=>magicMenu(4)),'gold')+btn('使い魔と大魔法',()=>magicMenu(6))+btn('戦略別のコツ',()=>spellBook(()=>magicMenu(4),5),'arcane'):'<div class="quickMagic"><p><b>① 収穫</b>　自分のサイコロ3個で自分の街が働き、魔力＋3。共通の出目はありません。</p><p><b>② 手札</b>　5枚から毎周合計2枚まで無料で使えます。</p><p><b>③ 準備は自由</b>　「売り場」でカードを買う、「サイコロ」で面を替える。どちらも魔力を払い、次の周から使えます。働き手は減りません。</p><p><b>④ 仕事</b>　「仕事場へ」で1人送ると相手の番。最後の1人を送る前に③を済ませましょう。全員が働いたら食事の麦は自動で引かれます。</p></div>'+btn('詳しい遊び方',()=>spellBook(()=>magicMenu(4)))+(g.realm?btn('使い魔と大魔法',()=>magicMenu(6),'arcane'):'')
  ,null,()=>realmGuide(p)
  ][tab]()
  dialog(playerName(g.turn)+'　魔法の王国　✦ 魔力 '+w.mana,'<div class="grimoire"><nav>'+nav+'</nav><small>'+(msg||resource(p.r))+'</small>'+body+'</div>'+btn('街へ戻る',()=>board.querySelector('.overlay').remove())+(live?btn('仕事場へ',workList,'gold'):''),false)
@@ -907,7 +962,7 @@ function confirmBuild(id,k,n){
  dialog(name+'　出目 '+pip(n),placement(g.turn,k,id).detail+'<p>'+screenRow(g.turn,k)+'段目・左から'+(k%5+1)+'番目　'+goods(price(id))+'</p>'+btn('数字を変える',()=>number(id,k))+btn('建てる',()=>{if(!p.city[k])finishJob(4,name+' '+pip(n)+' を建設',price(id),()=>p.city[k]={id,n})},'gold'))
 }
 function magicStart(){
- dialog('魔法の王国　2年戦','<div class="grimoire"><p>2人から始めて全16周。通常の街づくりに、個人のサイコロと魔法の手札が加わります。</p><p>毎周、収穫後に手札が開きます。手番中は「魔法・手札」からカードの購入や面の変更もできます。</p><p>1〜6を揃えて魔法陣を育てましょう。住宅を建てると「召喚の門」で仲間を増やせます。使い魔の育成や大魔法も得点に！</p></div>'+btn('遊び方・カード一覧',()=>spellBook(magicStart))+btn('使い魔・大魔法',()=>spellBook(magicStart,4))+btn('戻る',reset)+btn('魔法の王国を始める',()=>{
+ dialog('魔法の王国　2年戦','<div class="grimoire"><div class="storyCover">'+companions.map((_,id)=>familiarPicture(id)).join('')+'</div><p>2人から始めて全16周。通常の街づくりに、個人のサイコロと魔法の手札が加わります。</p><p>毎周、収穫後に手札が開きます。手番中は「魔法・手札」からカードの購入や面の変更もできます。</p><p>1〜6を揃えて魔法陣を育てましょう。住宅を建てると「召喚の門」で仲間を増やせます。使い魔の育成や大魔法も得点に！</p></div>'+btn('遊び方・カード一覧',()=>spellBook(magicStart))+btn('使い魔・大魔法',()=>spellBook(magicStart,4))+btn('戦略別のコツ',()=>spellBook(magicStart,5))+btn('戻る',reset)+btn('魔法の王国を始める',()=>{
  pauseClock();g=fresh(2,2);g.frames=[];g.started=true;startRealm();render();magicMenu(4)
  },'arcane'))
 }
